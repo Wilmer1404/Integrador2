@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums para estandarizar valores y evitar errores tipográficos
+enum Rol {
+  ADMINISTRADOR
+  CAPATAZ
+}
+
+enum SyncStatus {
+  PENDIENTE
+  SINCRONIZADO
+  CONFLICTO
+}
+
+model Usuario {
+  id            String    @id @default(uuid())
+  nombre        String    @db.VarChar(100)
+  email         String    @unique @db.VarChar(150)
+  passwordHash  String
+  rol           Rol       @default(CAPATAZ)
+  activo        Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  cuadrillas       Cuadrilla[]
+  registrosCosecha RegistroCosecha[]
+}
+
+model Sector {
+  id          String    @id @default(uuid())
+  nombre      String    @unique @db.VarChar(50) // Ej: "Cuadrante Norte - Vid Roja"
+  hectareas   Float?
+  activo      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  registros   RegistroCosecha[]
+}
+
+model Cuadrilla {
+  id          String    @id @default(uuid())
+  nombre      String    @unique @db.VarChar(50)
+  capatazId   String
+  activo      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  capataz     Usuario     @relation(fields: [capatazId], references: [id])
+  jornaleros  Jornalero[]
+}
+
+model Jornalero {
+  id          String    @id @default(uuid())
+  nfcUid      String    @unique @db.VarChar(100) // El código serial físico del chip
+  dni         String    @unique @db.VarChar(15)
+  nombres     String    @db.VarChar(100)
+  apellidos   String    @db.VarChar(100)
+  cuadrillaId String
+  activo      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  cuadrilla   Cuadrilla @relation(fields: [cuadrillaId], references: [id])
+  cosechas    RegistroCosecha[]
+
+  // Índice crítico: Búsqueda ultra rápida al escanear la tarjeta
+  @@index([nfcUid]) 
+}
+
+model RegistroCosecha {
+  id               String     @id // No tiene default(), el celular genera este UUID
+  jornaleroId      String
+  capatazId        String
+  sectorId         String
+  cantidadJabas    Int        @default(1)
+  fechaHoraLectura DateTime   // La hora real en que se escaneó en el campo (offline)
+  syncStatus       SyncStatus @default(SINCRONIZADO)
+  createdAt        DateTime   @default(now()) // La hora en que el servidor recibió el dato
+
+  jornalero        Jornalero  @relation(fields: [jornaleroId], references: [id])
+  capataz          Usuario    @relation(fields: [capatazId], references: [id])
+  sector           Sector     @relation(fields: [sectorId], references: [id])
+
+  // Índices para que el Dashboard web cargue las gráficas en milisegundos
+  @@index([fechaHoraLectura])
+  @@index([syncStatus])
+  @@index([jornaleroId])
+}
