@@ -1,21 +1,25 @@
 import express, { Application, Request, Response } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { PrismaClient } from '@prisma/client';
+import prisma from './lib/prisma';
 
 import { loginUser, registerUser } from './controllers/authController';
 import { protect, AuthRequest } from './middlewares/authMiddleware';
+
+import sectorRoutes from './routes/sectorRoutes';
+import cuadrillaRoutes from './routes/cuadrillaRoutes';
+import jornaleroRoutes from './routes/jornaleroRoutes';
+import cosechaRoutes from './routes/cosechaRoutes';
 
 // Cargar variables de entorno
 dotenv.config();
 
 const app: Application = express();
-const prisma = new PrismaClient();
 const PORT = process.env.PORT || 3000;
 
-// Middlewares
+// Middlewares globales
 app.use(cors());
-app.use(express.json()); // Permite recibir payloads JSON de la app móvil
+app.use(express.json()); // Permite recibir payloads JSON de la app móvil y web
 
 // Endpoint de prueba de salud (Healthcheck)
 app.get('/api/health', async (req: Request, res: Response) => {
@@ -30,12 +34,13 @@ app.get('/api/health', async (req: Request, res: Response) => {
 
 // Rutas de Autenticación
 app.post('/api/auth/login', loginUser as any);
-app.post('/api/auth/register', protect as any, registerUser as any); // Protegido temporalmente
+app.post('/api/auth/register', protect as any, registerUser as any); // Protegido
 
-// Levantar el servidor
-app.listen(PORT, () => {
-  console.log(`🚀 Servidor ejecutándose en http://localhost:${PORT}`);
-});
+// Rutas del Negocio (Multi-tenant por req.user.empresaId)
+app.use('/api/sectores', sectorRoutes);
+app.use('/api/cuadrillas', cuadrillaRoutes);
+app.use('/api/jornaleros', jornaleroRoutes);
+app.use('/api/cosecha', cosechaRoutes);
 
 // Endpoint para recibir la sincronización offline (PROTEGIDO)
 app.post('/api/cosecha/sync', protect as any, async (req: AuthRequest, res: Response): Promise<void> => {
@@ -79,4 +84,9 @@ app.post('/api/cosecha/sync', protect as any, async (req: AuthRequest, res: Resp
     console.error('Error en sincronización:', error);
     res.status(500).json({ error: 'Error interno del servidor al procesar el lote.' });
   }
+});
+
+// Levantar el servidor
+app.listen(PORT, () => {
+  console.log(`🚀 Servidor ejecutándose en http://localhost:${PORT}`);
 });

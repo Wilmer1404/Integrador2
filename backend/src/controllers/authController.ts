@@ -1,10 +1,8 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { PrismaClient } from '@prisma/client';
+import prisma from '../lib/prisma';
 
-// Instancia de Prisma Client
-const prisma = new PrismaClient();
 
 // Generar Token JWT
 const generateToken = (id: string, empresaId: string | null, rol: string) => {
