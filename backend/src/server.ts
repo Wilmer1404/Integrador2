@@ -44,6 +44,7 @@ app.post('/api/cosecha/sync', async (req: Request, res: Response) => {
     const resultado = await prisma.registroCosecha.createMany({
       data: registros.map((registro: any) => ({
         id: registro.id, // El UUID generado en el campo por el celular
+        empresaId: registro.empresaId, // <-- Añadido soporte multi-tenant
         jornaleroId: registro.jornaleroId,
         capatazId: registro.capatazId,
         sectorId: registro.sectorId,

@@ -7,10 +7,11 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Enums para estandarizar valores y evitar errores tipográficos
+// Enums para estandarizar valores
 enum Rol {
-  ADMINISTRADOR
-  CAPATAZ
+  SUPERADMIN // Acceso total al sistema
+  ADMINISTRADOR // Administra una empresa en específico
+  CAPATAZ // Encargado de registrar datos en campo
 }
 
 enum SyncStatus {
@@ -19,77 +20,149 @@ enum SyncStatus {
   CONFLICTO
 }
 
+// ----------------------------------------------------------------------
+// EMPRESA (Multi-tenant)
+// ----------------------------------------------------------------------
+model Empresa {
+  id          String   @id @default(uuid())
+  ruc         String   @unique @db.Char(11) // RUC estandarizado a 11 caracteres
+  razonSocial String   @db.VarChar(150)
+  direccion   String?  @db.VarChar(200)
+  telefono    String?  @db.Char(9) // Teléfono estandarizado a 9 caracteres
+  activo      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relaciones
+  usuarios   Usuario[]
+  sectores   Sector[]
+  cuadrillas Cuadrilla[]
+  jornaleros Jornalero[]
+  registros  RegistroCosecha[]
+
+  @@index([ruc])
+}
+
+// ----------------------------------------------------------------------
+// USUARIO (Admin, Capataz, etc.)
+// ----------------------------------------------------------------------
 model Usuario {
-  id            String    @id @default(uuid())
-  nombre        String    @db.VarChar(100)
-  email         String    @unique @db.VarChar(150)
-  passwordHash  String
-  rol           Rol       @default(CAPATAZ)
-  activo        Boolean   @default(true)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id           String   @id @default(uuid())
+  empresaId    String? // Nullable para SUPERADMIN, obligatorio para el resto
+  dni          String?  @unique @db.Char(8)
+  nombre       String   @db.VarChar(100)
+  apellidos    String   @db.VarChar(100)
+  email        String   @unique @db.VarChar(150)
+  telefono     String?  @db.Char(9)
+  passwordHash String   @db.VarChar(255)
+  rol          Rol      @default(CAPATAZ)
+  activo       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  cuadrillas       Cuadrilla[]
-  registrosCosecha RegistroCosecha[]
+  empresa          Empresa?          @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  cuadrillas       Cuadrilla[] // Cuadrillas a las que este usuario está asignado como capataz
+  registrosCosecha RegistroCosecha[] // Registros creados por este usuario
+
+  @@index([empresaId])
+  @@index([email])
+  @@index([dni])
 }
 
+// ----------------------------------------------------------------------
+// SECTOR (Lugar de cosecha)
+// ----------------------------------------------------------------------
 model Sector {
-  id          String    @id @default(uuid())
-  nombre      String    @unique @db.VarChar(50) // Ej: "Cuadrante Norte - Vid Roja"
-  hectareas   Float?
-  activo      Boolean   @default(true)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id        String   @id @default(uuid())
+  empresaId String
+  nombre    String   @db.VarChar(100)
+  hectareas Float?
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  registros   RegistroCosecha[]
+  empresa   Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  registros RegistroCosecha[]
+
+  // Restricción: No pueden haber dos sectores con el mismo nombre en la misma empresa
+  @@unique([empresaId, nombre])
+  @@index([empresaId])
 }
 
+// ----------------------------------------------------------------------
+// CUADRILLA (Grupo de trabajo)
+// ----------------------------------------------------------------------
 model Cuadrilla {
-  id          String    @id @default(uuid())
-  nombre      String    @unique @db.VarChar(50)
-  capatazId   String
-  activo      Boolean   @default(true)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id        String   @id @default(uuid())
+  empresaId String
+  nombre    String   @db.VarChar(100)
+  capatazId String
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  capataz     Usuario     @relation(fields: [capatazId], references: [id])
-  jornaleros  Jornalero[]
+  empresa    Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  capataz    Usuario     @relation(fields: [capatazId], references: [id], onDelete: Restrict)
+  jornaleros Jornalero[]
+
+  // Restricción: No pueden haber dos cuadrillas con el mismo nombre en la misma empresa
+  @@unique([empresaId, nombre])
+  @@index([empresaId])
+  @@index([capatazId])
 }
 
+// ----------------------------------------------------------------------
+// JORNALERO (Trabajador de campo)
+// ----------------------------------------------------------------------
 model Jornalero {
-  id          String    @id @default(uuid())
-  nfcUid      String    @unique @db.VarChar(100) // El código serial físico del chip
-  dni         String    @unique @db.VarChar(15)
-  nombres     String    @db.VarChar(100)
-  apellidos   String    @db.VarChar(100)
-  cuadrillaId String
-  activo      Boolean   @default(true)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id          String   @id @default(uuid())
+  empresaId   String
+  nfcUid      String   @unique @db.VarChar(100) // Código del chip NFC
+  dni         String   @db.Char(8)
+  nombres     String   @db.VarChar(100)
+  apellidos   String   @db.VarChar(100)
+  cuadrillaId String? // Opcional: Puede estar sin cuadrilla temporalmente
+  activo      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  cuadrilla   Cuadrilla @relation(fields: [cuadrillaId], references: [id])
-  cosechas    RegistroCosecha[]
+  empresa   Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  cuadrilla Cuadrilla?        @relation(fields: [cuadrillaId], references: [id], onDelete: SetNull)
+  cosechas  RegistroCosecha[]
 
-  // Índice crítico: Búsqueda ultra rápida al escanear la tarjeta
-  @@index([nfcUid]) 
+  // Un DNI debe ser único por empresa
+  @@unique([empresaId, dni])
+  // Índices para búsquedas muy rápidas (Ej: cuando escanea el móvil)
+  @@index([nfcUid])
+  @@index([empresaId])
+  @@index([cuadrillaId])
+  @@index([dni])
 }
 
+// ----------------------------------------------------------------------
+// REGISTRO DE COSECHA (Transacciones)
+// ----------------------------------------------------------------------
 model RegistroCosecha {
-  id               String     @id // No tiene default(), el celular genera este UUID
+  id               String     @id // UUID generado por el móvil offline
+  empresaId        String
   jornaleroId      String
   capatazId        String
   sectorId         String
   cantidadJabas    Int        @default(1)
-  fechaHoraLectura DateTime   // La hora real en que se escaneó en el campo (offline)
+  fechaHoraLectura DateTime // Hora real de escaneo en el campo
   syncStatus       SyncStatus @default(SINCRONIZADO)
-  createdAt        DateTime   @default(now()) // La hora en que el servidor recibió el dato
+  createdAt        DateTime   @default(now()) // Hora en que el backend lo recibió
+  updatedAt        DateTime   @updatedAt
 
-  jornalero        Jornalero  @relation(fields: [jornaleroId], references: [id])
-  capataz          Usuario    @relation(fields: [capatazId], references: [id])
-  sector           Sector     @relation(fields: [sectorId], references: [id])
+  empresa   Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  jornalero Jornalero @relation(fields: [jornaleroId], references: [id], onDelete: Restrict)
+  capataz   Usuario   @relation(fields: [capatazId], references: [id], onDelete: Restrict)
+  sector    Sector    @relation(fields: [sectorId], references: [id], onDelete: Restrict)
 
-  // Índices para que el Dashboard web cargue las gráficas en milisegundos
-  @@index([fechaHoraLectura])
+  // Índices vitales para los reportes y dashboards
+  @@index([empresaId, fechaHoraLectura])
   @@index([syncStatus])
   @@index([jornaleroId])
+  @@index([capatazId])
+  @@index([sectorId])
 }
