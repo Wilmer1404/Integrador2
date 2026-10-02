@@ -3,6 +3,9 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
 
+import { loginUser, registerUser } from './controllers/authController';
+import { protect, AuthRequest } from './middlewares/authMiddleware';
+
 // Cargar variables de entorno
 dotenv.config();
 
@@ -25,17 +28,27 @@ app.get('/api/health', async (req: Request, res: Response) => {
   }
 });
 
+// Rutas de Autenticación
+app.post('/api/auth/login', loginUser as any);
+app.post('/api/auth/register', protect as any, registerUser as any); // Protegido temporalmente
+
 // Levantar el servidor
 app.listen(PORT, () => {
   console.log(`🚀 Servidor ejecutándose en http://localhost:${PORT}`);
 });
 
-// Endpoint para recibir la sincronización offline
-app.post('/api/cosecha/sync', async (req: Request, res: Response) => {
+// Endpoint para recibir la sincronización offline (PROTEGIDO)
+app.post('/api/cosecha/sync', protect as any, async (req: AuthRequest, res: Response): Promise<void> => {
   const { registros } = req.body;
+  const user = req.user;
 
   if (!registros || !Array.isArray(registros)) {
     res.status(400).json({ error: 'Formato inválido. Se esperaba un array de registros.' });
+    return;
+  }
+
+  if (!user || !user.empresaId) {
+    res.status(403).json({ error: 'Usuario no pertenece a una empresa válida.' });
     return;
   }
 
@@ -44,9 +57,12 @@ app.post('/api/cosecha/sync', async (req: Request, res: Response) => {
     const resultado = await prisma.registroCosecha.createMany({
       data: registros.map((registro: any) => ({
         id: registro.id, // El UUID generado en el campo por el celular
-        empresaId: registro.empresaId, // <-- Añadido soporte multi-tenant
+        
+        // ¡Seguridad! Tomamos la empresa y capataz del Token JWT validado, no de lo que envíe el cliente
+        empresaId: user.empresaId!, 
+        capatazId: user.id,
+
         jornaleroId: registro.jornaleroId,
-        capatazId: registro.capatazId,
         sectorId: registro.sectorId,
         cantidadJabas: registro.cantidadJabas,
         fechaHoraLectura: new Date(registro.fechaHoraLectura),
