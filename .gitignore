@@ -28,13 +28,17 @@ bin/
 obj/
 *.tsbuildinfo
 
-# Frontend Framework Builds (Vite, Next.js, Nuxt, etc.)
+# Frontend Framework Builds & Caches (Vite, Next.js, etc.)
 .next/
 .nuxt/
-.vuepress/dist/
 .serverless/
 .fusebox/
 .dynamodb/
+
+# Vite specific
+vite.config.ts.timestamp-*
+vite.config.js.timestamp-*
+*.local
 
 # ==========================================
 # Database & Prisma
