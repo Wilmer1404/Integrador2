@@ -452,7 +452,7 @@ export const JornalerosView: React.FC = () => {
                   placeholder="Ej: 04:A1:B2:C3:D4:E5:F6"
                   value={nfcUid}
                   onChange={(e) => setNfcUid(e.target.value.toUpperCase())}
-                  className="w-full px-3 py-2 font-mono text-sm bg-slate-800 border border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-400 text-emerald-300 placeholder-slate-500"
+                  className="w-full px-3 py-2 font-mono text-base bg-slate-800 border border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-400 text-emerald-300 placeholder-slate-500"
                 />
               </div>
 
@@ -468,7 +468,7 @@ export const JornalerosView: React.FC = () => {
                   placeholder="Ej: 47895123"
                   value={dni}
                   onChange={(e) => setDni(e.target.value.replace(/\D/g, ''))}
-                  className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-mono font-medium text-slate-800"
+                  className="w-full px-3.5 py-2 text-base bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-mono font-medium text-slate-800"
                 />
               </div>
 
@@ -484,7 +484,7 @@ export const JornalerosView: React.FC = () => {
                     placeholder="Ej: Juan Carlos"
                     value={nombres}
                     onChange={(e) => setNombres(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium text-slate-800"
+                    className="w-full px-3.5 py-2 text-base bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium text-slate-800"
                   />
                 </div>
                 <div>
@@ -497,7 +497,7 @@ export const JornalerosView: React.FC = () => {
                     placeholder="Ej: Pérez Mendoza"
                     value={apellidos}
                     onChange={(e) => setApellidos(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium text-slate-800"
+                    className="w-full px-3.5 py-2 text-base bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium text-slate-800"
                   />
                 </div>
               </div>
@@ -510,7 +510,7 @@ export const JornalerosView: React.FC = () => {
                 <select
                   value={cuadrillaId}
                   onChange={(e) => setCuadrillaId(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium text-slate-800"
+                  className="w-full px-3.5 py-2 text-base bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium text-slate-800"
                 >
                   <option value="">Sin cuadrilla (temporalmente libre)</option>
                   {cuadrillas.map((c) => (
