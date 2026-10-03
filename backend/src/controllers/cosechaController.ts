@@ -33,8 +33,8 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
     const registros = await prisma.registroCosecha.findMany({
       where: whereRegistros,
       include: {
-        sector: {
-          select: { id: true, nombre: true },
+        lote: {
+          select: { id: true, nombre: true, fundo: { select: { nombre: true } } },
         },
         capataz: {
           select: { id: true, nombre: true, apellidos: true },
@@ -57,8 +57,9 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
     });
 
     // 2. Conteo de entidades activas para KPIs
-    const [totalSectores, totalCuadrillas, totalJornaleros] = await Promise.all([
-      prisma.sector.count({ where: { empresaId, activo: true } }),
+    const [totalFundos, totalLotes, totalCuadrillas, totalJornaleros] = await Promise.all([
+      prisma.fundo.count({ where: { empresaId, activo: true } }),
+      prisma.lote.count({ where: { fundo: { empresaId }, activo: true } }),
       prisma.cuadrilla.count({ where: { empresaId, activo: true } }),
       prisma.jornalero.count({ where: { empresaId, activo: true } }),
     ]);
@@ -77,8 +78,8 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
       const diaKey = new Date(reg.fechaHoraLectura).toISOString().split('T')[0] || 'Desconocido';
       jabasPorDiaMap[diaKey] = (jabasPorDiaMap[diaKey] || 0) + cant;
 
-      // Por sector
-      const sectorNombre = reg.sector?.nombre || 'Sector sin asignar';
+      // Por lugar (Fundo / Lote)
+      const sectorNombre = reg.lote ? `${reg.lote.fundo.nombre} / ${reg.lote.nombre}` : 'Sin asignar';
       jabasPorSectorMap[sectorNombre] = (jabasPorSectorMap[sectorNombre] || 0) + cant;
 
       // Por cuadrilla
@@ -103,7 +104,9 @@ export const getDashboardStats = async (req: AuthRequest, res: Response): Promis
       resumen: {
         totalJabas,
         totalRegistros: registros.length,
-        totalSectores,
+        totalFundos,
+        totalLotes,
+        totalSectores: totalFundos, // alias por compatibilidad del dashboard
         totalCuadrillas,
         totalJornaleros,
       },
@@ -131,13 +134,13 @@ export const sembrarCosechaDemo = async (req: AuthRequest, res: Response): Promi
   }
 
   try {
-    // Buscar sectores y jornaleros existentes
-    const sectores = await prisma.sector.findMany({ where: { empresaId, activo: true } });
+    // Buscar fundos, lotes y jornaleros existentes
+    const lotes = await prisma.lote.findMany({ where: { fundo: { empresaId }, activo: true } });
     const jornaleros = await prisma.jornalero.findMany({ where: { empresaId, activo: true } });
 
-    if (sectores.length === 0 || jornaleros.length === 0) {
+    if (lotes.length === 0 || jornaleros.length === 0) {
       res.status(400).json({
-        error: 'Debe tener al menos un sector y un jornalero registrados para generar datos de cosecha.',
+        error: 'Debe tener al menos un lote y un jornalero registrados para generar datos de cosecha.',
       });
       return;
     }
@@ -155,7 +158,7 @@ export const sembrarCosechaDemo = async (req: AuthRequest, res: Response): Promi
       // Entre 3 y 8 registros por día
       const numRegistros = Math.floor(Math.random() * 6) + 3;
       for (let i = 0; i < numRegistros; i++) {
-        const sector = sectores[Math.floor(Math.random() * sectores.length)]!;
+        const lote = lotes[Math.floor(Math.random() * lotes.length)]!;
         const jornalero = jornaleros[Math.floor(Math.random() * jornaleros.length)]!;
         const horaAleatoria = new Date(fechaBase);
         horaAleatoria.setHours(7 + Math.floor(Math.random() * 9), Math.floor(Math.random() * 60));
@@ -164,7 +167,8 @@ export const sembrarCosechaDemo = async (req: AuthRequest, res: Response): Promi
           id: randomUUID(),
           empresaId, // Regla de oro
           capatazId: usuarioId,
-          sectorId: sector.id,
+          loteId: lote.id,
+          cuadrillaId: jornalero.cuadrillaId || 'SIN-CUADRILLA', // Añadido cuadrillaId para cumplir esquema
           jornaleroId: jornalero.id,
           cantidadJabas: Math.floor(Math.random() * 4) + 1, // 1 a 4 jabas por lectura
           fechaHoraLectura: horaAleatoria,

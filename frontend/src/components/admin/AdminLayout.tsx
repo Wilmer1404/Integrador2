@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { DashboardView } from './DashboardView';
-import { SectoresView } from './SectoresView';
+import { FundosView } from './FundosView';
 import { CuadrillasView } from './CuadrillasView';
 import { JornalerosView } from './JornalerosView';
+import { CapatacesView } from './CapatacesView';
 import NfcReader from '../../NfcReader';
 import {
   BarChart3,
@@ -20,7 +21,7 @@ import {
   X,
 } from 'lucide-react';
 
-type TabType = 'dashboard' | 'sectores' | 'cuadrillas' | 'jornaleros' | 'lector-nfc';
+type TabType = 'dashboard' | 'fundos' | 'capataces' | 'cuadrillas' | 'jornaleros' | 'lector-nfc';
 
 export const AdminLayout: React.FC = () => {
   const { usuario, logout } = useAuth();
@@ -36,10 +37,16 @@ export const AdminLayout: React.FC = () => {
       description: 'Métricas de producción de uva',
     },
     {
-      id: 'sectores' as TabType,
-      label: 'Sectores y Lotes',
+      id: 'fundos' as TabType,
+      label: 'Fundos y Lotes',
       icon: MapPin,
       description: 'Campos de cultivo activos',
+    },
+    {
+      id: 'capataces' as TabType,
+      label: 'Usuarios y Capataces',
+      icon: ShieldCheck,
+      description: 'Cuentas de acceso móvil',
     },
     {
       id: 'cuadrillas' as TabType,
@@ -235,7 +242,8 @@ export const AdminLayout: React.FC = () => {
       {/* Contenedor Principal */}
       <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
         {activeTab === 'dashboard' && <DashboardView />}
-        {activeTab === 'sectores' && <SectoresView />}
+        {activeTab === 'fundos' && <FundosView />}
+        {activeTab === 'capataces' && <CapatacesView />}
         {activeTab === 'cuadrillas' && <CuadrillasView />}
         {activeTab === 'jornaleros' && <JornalerosView />}
         {activeTab === 'lector-nfc' && (

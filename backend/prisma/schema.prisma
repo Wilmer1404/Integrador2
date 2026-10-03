@@ -36,7 +36,7 @@ model Empresa {
 
   // Relaciones
   usuarios   Usuario[]
-  sectores   Sector[]
+  fundos     Fundo[]
   cuadrillas Cuadrilla[]
   jornaleros Jornalero[]
   registros  RegistroCosecha[]
@@ -71,23 +71,42 @@ model Usuario {
 }
 
 // ----------------------------------------------------------------------
-// SECTOR (Lugar de cosecha)
+// FUNDO (Agrupación de lotes)
 // ----------------------------------------------------------------------
-model Sector {
+model Fundo {
   id        String   @id @default(uuid())
   empresaId String
+  nombre    String   @db.VarChar(100)
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  empresa   Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  lotes     Lote[]
+
+  // Restricción: No pueden haber dos fundos con el mismo nombre en la misma empresa
+  @@unique([empresaId, nombre])
+  @@index([empresaId])
+}
+
+// ----------------------------------------------------------------------
+// LOTE (Lugar específico de cosecha dentro de un fundo)
+// ----------------------------------------------------------------------
+model Lote {
+  id        String   @id @default(uuid())
+  fundoId   String
   nombre    String   @db.VarChar(100)
   hectareas Float?
   activo    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  empresa   Empresa           @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  fundo     Fundo             @relation(fields: [fundoId], references: [id], onDelete: Cascade)
   registros RegistroCosecha[]
 
-  // Restricción: No pueden haber dos sectores con el mismo nombre en la misma empresa
-  @@unique([empresaId, nombre])
-  @@index([empresaId])
+  // Restricción: No pueden haber dos lotes con el mismo nombre en el mismo fundo
+  @@unique([fundoId, nombre])
+  @@index([fundoId])
 }
 
 // ----------------------------------------------------------------------
@@ -148,7 +167,7 @@ model RegistroCosecha {
   empresaId        String
   jornaleroId      String
   capatazId        String
-  sectorId         String
+  loteId           String
   cantidadJabas    Int        @default(1)
   fechaHoraLectura DateTime // Hora real de escaneo en el campo
   syncStatus       SyncStatus @default(SINCRONIZADO)
@@ -158,12 +177,12 @@ model RegistroCosecha {
   empresa   Empresa   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   jornalero Jornalero @relation(fields: [jornaleroId], references: [id], onDelete: Restrict)
   capataz   Usuario   @relation(fields: [capatazId], references: [id], onDelete: Restrict)
-  sector    Sector    @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  lote      Lote      @relation(fields: [loteId], references: [id], onDelete: Restrict)
 
   // Índices vitales para los reportes y dashboards
   @@index([empresaId, fechaHoraLectura])
   @@index([syncStatus])
   @@index([jornaleroId])
   @@index([capatazId])
-  @@index([sectorId])
+  @@index([loteId])
 }

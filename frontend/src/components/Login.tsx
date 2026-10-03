@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Leaf, Lock, User, AlertCircle, Loader2 } from 'lucide-react';
+import { Leaf, Lock, User, AlertCircle, Loader2, ArrowLeft } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 
 const Login: React.FC = () => {
   const { login } = useAuth();
+  const navigate = useNavigate();
   const [identificador, setIdentificador] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +32,7 @@ const Login: React.FC = () => {
 
       // Guardamos el token y el usuario en el contexto (y localStorage)
       login(data.token, data.usuario);
+      navigate('/app');
       
     } catch (err: any) {
       setError(err.message);
@@ -45,6 +48,10 @@ const Login: React.FC = () => {
       <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-3xl pointer-events-none" />
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
+        <Link to="/" className="flex items-center justify-center gap-2 mb-6 group w-fit mx-auto text-slate-400 hover:text-white transition-colors">
+          <ArrowLeft className="h-4 w-4 group-hover:-translate-x-1 transition-transform" />
+          <span className="text-sm font-semibold">Volver al inicio</span>
+        </Link>
         <div className="mx-auto h-16 w-16 bg-gradient-to-br from-emerald-400 to-emerald-600 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-500/30 mb-6">
           <Leaf className="h-8 w-8 text-white" />
         </div>
@@ -139,6 +146,13 @@ const Login: React.FC = () => {
               </button>
             </div>
           </form>
+
+          <div className="mt-8 text-center text-sm text-slate-400 border-t border-slate-700/50 pt-6">
+            ¿Tu empresa aún no tiene cuenta?{' '}
+            <Link to="/register" className="font-bold text-emerald-400 hover:text-emerald-300">
+              Regístrate aquí
+            </Link>
+          </div>
         </div>
       </div>
     </div>

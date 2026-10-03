@@ -13,44 +13,119 @@ const getHeaders = (token?: string | null) => {
 };
 
 export const api = {
-  // Sectores
-  async getSectores(params?: { activo?: boolean; search?: string }) {
-    const query = new URLSearchParams();
-    if (params?.activo !== undefined) query.append('activo', String(params.activo));
-    if (params?.search) query.append('search', params.search);
-    const res = await fetch(`${API_URL}/sectores?${query.toString()}`, {
-      headers: getHeaders(),
+  // Autenticación y Registro
+  async registerCompany(data: any) {
+    const res = await fetch(`${API_URL}/auth/register-company`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
     });
-    if (!res.ok) throw new Error((await res.json()).error || 'Error al obtener sectores');
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al registrar la empresa');
     return res.json();
   },
 
-  async createSector(data: { nombre: string; hectareas?: number | null; activo?: boolean }) {
-    const res = await fetch(`${API_URL}/sectores`, {
+  async createUsuario(data: any) {
+    const res = await fetch(`${API_URL}/auth/register`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(data),
     });
-    if (!res.ok) throw new Error((await res.json()).error || 'Error al crear sector');
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al registrar usuario');
     return res.json();
   },
 
-  async updateSector(id: string, data: { nombre?: string; hectareas?: number | null; activo?: boolean }) {
-    const res = await fetch(`${API_URL}/sectores/${id}`, {
+  async getUsuarios() {
+    const res = await fetch(`${API_URL}/usuarios`, {
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al obtener usuarios');
+    return res.json();
+  },
+
+  async updateUsuario(id: string, data: any) {
+    const res = await fetch(`${API_URL}/usuarios/${id}`, {
       method: 'PUT',
       headers: getHeaders(),
       body: JSON.stringify(data),
     });
-    if (!res.ok) throw new Error((await res.json()).error || 'Error al actualizar sector');
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al actualizar usuario');
     return res.json();
   },
 
-  async deleteSector(id: string) {
-    const res = await fetch(`${API_URL}/sectores/${id}`, {
+  async deleteUsuario(id: string) {
+    const res = await fetch(`${API_URL}/usuarios/${id}`, {
       method: 'DELETE',
       headers: getHeaders(),
     });
-    if (!res.ok) throw new Error((await res.json()).error || 'Error al eliminar sector');
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al eliminar usuario');
+    return res.json();
+  },
+
+  // Fundos y Lotes
+  async getFundos() {
+    const res = await fetch(`${API_URL}/fundos`, {
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al obtener fundos');
+    return res.json();
+  },
+
+  async createFundo(data: { nombre: string; activo?: boolean }) {
+    const res = await fetch(`${API_URL}/fundos`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al crear fundo');
+    return res.json();
+  },
+
+  async updateFundo(id: string, data: { nombre?: string; activo?: boolean }) {
+    const res = await fetch(`${API_URL}/fundos/${id}`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al actualizar fundo');
+    return res.json();
+  },
+
+  async deleteFundo(id: string) {
+    const res = await fetch(`${API_URL}/fundos/${id}`, {
+      method: 'DELETE',
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al eliminar fundo');
+    return res.json();
+  },
+
+  // Lotes (anidados bajo fundo)
+  async createLote(fundoId: string, data: { nombre: string; hectareas?: number | null; activo?: boolean }) {
+    const res = await fetch(`${API_URL}/fundos/${fundoId}/lotes`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al crear lote');
+    return res.json();
+  },
+
+  async updateLote(fundoId: string, loteId: string, data: { nombre?: string; hectareas?: number | null; activo?: boolean }) {
+    const res = await fetch(`${API_URL}/fundos/${fundoId}/lotes/${loteId}`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al actualizar lote');
+    return res.json();
+  },
+
+  async deleteLote(fundoId: string, loteId: string) {
+    const res = await fetch(`${API_URL}/fundos/${fundoId}/lotes/${loteId}`, {
+      method: 'DELETE',
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al eliminar lote');
     return res.json();
   },
 
@@ -177,6 +252,25 @@ export const api = {
       headers: getHeaders(),
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Error al sembrar datos demo');
+    return res.json();
+  },
+
+  // Sincronización offline del capataz
+  async syncCosecha(registros: Array<{
+    id: string;
+    nfcUid: string;
+    jornaleroId: string | null;
+    sectorId: string;
+    cuadrillaId: string;
+    cantidadJabas: number;
+    fechaHoraLectura: string;
+  }>) {
+    const res = await fetch(`${API_URL}/cosecha/sync`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ registros }),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al sincronizar cosecha');
     return res.json();
   },
 };

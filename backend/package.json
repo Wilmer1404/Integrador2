@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "start": "tsx src/server.ts",
+    "start": "node dist/src/server.js",
+    "start:local": "tsx src/server.ts",
     "seed": "tsx src/seed.ts",
     "build": "tsc",
     "test": "echo \"Error: no test specified\" && exit 1"

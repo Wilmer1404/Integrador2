@@ -83,7 +83,7 @@ export const DashboardView: React.FC = () => {
       await api.sembrarDemoData();
       await fetchDashboard();
     } catch (err: any) {
-      alert(err.message || 'Error al generar datos de prueba. Asegúrese de haber creado al menos un Sector y un Jornalero.');
+      alert(err.message || 'Error al generar datos de prueba. Asegúrese de haber creado al menos un Lote y un Jornalero.');
     } finally {
       setIsSeeding(false);
     }
@@ -259,7 +259,7 @@ export const DashboardView: React.FC = () => {
         <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm relative overflow-hidden group hover:shadow-md transition-shadow">
           <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/10 rounded-full blur-xl group-hover:bg-indigo-500/20 transition-all -mr-6 -mt-6" />
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Sectores Activos</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Fundos Activos</span>
             <div className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600">
               <MapPin className="h-5 w-5" />
             </div>
@@ -343,7 +343,7 @@ export const DashboardView: React.FC = () => {
                 <Layers className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-slate-800">Jabas por Sector</h2>
+                <h2 className="text-base font-bold text-slate-800">Jabas por Lugar (Fundo/Lote)</h2>
                 <p className="text-xs text-slate-500">Distribución por campo de cultivo</p>
               </div>
             </div>
@@ -402,7 +402,7 @@ export const DashboardView: React.FC = () => {
                 <tr className="bg-slate-50/75 text-slate-500 uppercase font-semibold">
                   <th className="py-2.5 px-3">Fecha y Hora</th>
                   <th className="py-2.5 px-3">Jornalero</th>
-                  <th className="py-2.5 px-3">Sector</th>
+                  <th className="py-2.5 px-3">Lugar (Lote)</th>
                   <th className="py-2.5 px-3">Cuadrilla</th>
                   <th className="py-2.5 px-3 text-right">Jabas</th>
                 </tr>
@@ -420,7 +420,7 @@ export const DashboardView: React.FC = () => {
                       </td>
                       <td className="py-2 px-3">
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-800">
-                          {reg.sector?.nombre || 'N/A'}
+                          {reg.lote ? `${reg.lote.fundo.nombre} / ${reg.lote.nombre}` : 'N/A'}
                         </span>
                       </td>
                       <td className="py-2 px-3 text-slate-600">

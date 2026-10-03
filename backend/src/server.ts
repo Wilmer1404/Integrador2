@@ -3,13 +3,14 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import prisma from './lib/prisma';
 
-import { loginUser, registerUser } from './controllers/authController';
+import { loginUser, registerUser, registerCompany } from './controllers/authController';
 import { protect, AuthRequest } from './middlewares/authMiddleware';
 
-import sectorRoutes from './routes/sectorRoutes';
+import fundoRoutes from './routes/fundoRoutes';
 import cuadrillaRoutes from './routes/cuadrillaRoutes';
 import jornaleroRoutes from './routes/jornaleroRoutes';
 import cosechaRoutes from './routes/cosechaRoutes';
+import usuarioRoutes from './routes/usuarioRoutes';
 
 // Cargar variables de entorno
 dotenv.config();
@@ -34,13 +35,15 @@ app.get('/api/health', async (req: Request, res: Response) => {
 
 // Rutas de Autenticación
 app.post('/api/auth/login', loginUser as any);
+app.post('/api/auth/register-company', registerCompany as any); // Público
 app.post('/api/auth/register', protect as any, registerUser as any); // Protegido
 
 // Rutas del Negocio (Multi-tenant por req.user.empresaId)
-app.use('/api/sectores', sectorRoutes);
+app.use('/api/fundos', fundoRoutes);
 app.use('/api/cuadrillas', cuadrillaRoutes);
 app.use('/api/jornaleros', jornaleroRoutes);
 app.use('/api/cosecha', cosechaRoutes);
+app.use('/api/usuarios', usuarioRoutes);
 
 // Endpoint para recibir la sincronización offline (PROTEGIDO)
 app.post('/api/cosecha/sync', protect as any, async (req: AuthRequest, res: Response): Promise<void> => {
@@ -68,7 +71,8 @@ app.post('/api/cosecha/sync', protect as any, async (req: AuthRequest, res: Resp
         capatazId: user.id,
 
         jornaleroId: registro.jornaleroId,
-        sectorId: registro.sectorId,
+        loteId: registro.sectorId || registro.loteId,
+        cuadrillaId: registro.cuadrillaId,
         cantidadJabas: registro.cantidadJabas,
         fechaHoraLectura: new Date(registro.fechaHoraLectura),
         syncStatus: 'SINCRONIZADO'
