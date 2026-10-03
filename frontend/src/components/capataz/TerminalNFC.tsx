@@ -6,6 +6,8 @@ import {
   AlertCircle, ChevronDown, Scan, Database, CloudUpload,
   LogOut, BarChart2, Shield, Radio, Layers,
 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { CapacitorNfc } from '@capgo/capacitor-nfc';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface Jornalero { id: string; nombres: string; apellidos: string; nfcUid: string; cuadrillaId: string | null; }
@@ -137,15 +139,39 @@ export default function TerminalNFC() {
   }, [jornaleros, marcaciones, multiplicador, selectedCuadrilla, selectedLote]);
 
   const startNfc = useCallback(async () => {
-    if (!('NDEFReader' in window)) { setIsScanning(true); return; }
-    try {
-      const ndef = new (window as any).NDEFReader();
-      await ndef.scan();
-      setIsScanning(true);
-      ndef.onreading      = (e: any) => handleNfcRead(e.serialNumber);
-      ndef.onreadingerror = () => { setScanStatus('error'); if (navigator.vibrate) navigator.vibrate([100,50,100]); };
-    } catch { setIsScanning(true); }
+    setIsScanning(true);
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await CapacitorNfc.startScanning({ invalidateAfterFirstRead: false });
+        CapacitorNfc.addListener('tagDiscovered', (event: any) => {
+          const uidBytes = event.tag?.id;
+          if (uidBytes) {
+            const hex = uidBytes.map((b: number) => {
+              const unsigned = b < 0 ? b + 256 : b;
+              return unsigned.toString(16).padStart(2, '0').toUpperCase();
+            }).join(':');
+            handleNfcRead(hex);
+          }
+        });
+      } catch (err) {
+        console.error('Error CapacitorNFC:', err);
+      }
+    } else if ('NDEFReader' in window) {
+      try {
+        const ndef = new (window as any).NDEFReader();
+        await ndef.scan();
+        ndef.onreading      = (e: any) => handleNfcRead(e.serialNumber);
+        ndef.onreadingerror = () => { setScanStatus('error'); if (navigator.vibrate) navigator.vibrate([100,50,100]); };
+      } catch { console.log('WebNFC no disponible'); }
+    }
   }, [handleNfcRead]);
+
+  // Detener escaneo al apagar el switch
+  useEffect(() => {
+    if (!isScanning && Capacitor.isNativePlatform()) {
+      CapacitorNfc.stopScanning().catch(console.error);
+    }
+  }, [isScanning]);
 
   const simulateScan = useCallback(() => {
     if (!jornaleros.length) return;

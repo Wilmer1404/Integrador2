@@ -13,6 +13,8 @@ import {
   Wifi,
   Sparkles,
 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
+import { CapacitorNfc } from '@capgo/capacitor-nfc';
 
 interface Cuadrilla {
   id: string;
@@ -130,9 +132,28 @@ export const JornalerosView: React.FC = () => {
   };
 
   const handleLeerNfcFisico = async () => {
-    if ('NDEFReader' in window) {
+    setIsScanningNfc(true);
+    if (Capacitor.isNativePlatform()) {
       try {
-        setIsScanningNfc(true);
+        await CapacitorNfc.startScanning({ invalidateAfterFirstRead: true });
+        CapacitorNfc.addListener('tagDiscovered', (event: any) => {
+          const uidBytes = event.tag?.id;
+          if (uidBytes) {
+            const hex = uidBytes.map((b: number) => {
+              const unsigned = b < 0 ? b + 256 : b;
+              return unsigned.toString(16).padStart(2, '0').toUpperCase();
+            }).join(':');
+            setNfcUid(hex);
+            setIsScanningNfc(false);
+          }
+        });
+      } catch (err) {
+        console.error('Error CapacitorNFC:', err);
+        handleSimularNfc();
+        setIsScanningNfc(false);
+      }
+    } else if ('NDEFReader' in window) {
+      try {
         // @ts-ignore
         const ndef = new window.NDEFReader();
         await ndef.scan();
@@ -151,6 +172,7 @@ export const JornalerosView: React.FC = () => {
     } else {
       // Si el navegador de escritorio no tiene Web NFC, simulamos la lectura
       handleSimularNfc();
+      setIsScanningNfc(false);
     }
   };
 
