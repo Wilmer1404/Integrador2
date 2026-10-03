@@ -298,18 +298,18 @@ export default function TerminalNFC() {
             <p className="text-sm font-bold text-gray-900">Escanear NFC</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
           {selectedLote && (
-            <div className="flex items-center gap-1 text-xs bg-gray-100 text-gray-600 px-2.5 py-1.5 rounded-full">
-              <MapPin size={11} className="text-emerald-500" />
+            <div className="flex items-center gap-1 text-sm bg-gray-100 text-gray-600 px-3 py-2 rounded-full">
+              <MapPin size={14} className="text-emerald-500" />
               <span className="font-medium max-w-[100px] truncate">{selectedLote.nombre.split(' - ')[0]}</span>
             </div>
           )}
-          <div className={`flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full ${isOnline ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500'}`}>
-            {isOnline ? <Wifi size={10} /> : <WifiOff size={10} />}
+          <div className={`flex items-center gap-1 text-[10px] font-bold px-2.5 py-2 rounded-full ${isOnline ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500'}`}>
+            {isOnline ? <Wifi size={16} /> : <WifiOff size={16} />}
           </div>
-          <button onClick={logout} className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center text-gray-400 hover:text-red-500 transition-colors">
-            <LogOut size={13} />
+          <button onClick={logout} className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center text-gray-400 hover:text-red-500 transition-colors">
+            <LogOut size={18} />
           </button>
         </div>
       </div>
@@ -566,18 +566,23 @@ export default function TerminalNFC() {
           </div>
 
           {/* ─── Bottom nav (mobile only) ──────────────────────────────── */}
-          <div className="bg-white border-t border-gray-200 grid grid-cols-4 py-2 flex-shrink-0 lg:hidden">
-            {[
-              { icon: <Scan size={20} />, label: 'Escanear NFC', active: true },
-              { icon: <BarChart2 size={20} />, label: 'Registros', active: false },
-              { icon: <Users size={20} />, label: 'Cuadrilla', active: false },
-              { icon: <RefreshCw size={20} />, label: 'Sincronizar', active: false },
-            ].map(({ icon, label, active }) => (
-              <button key={label} className={`flex flex-col items-center gap-1 py-1 transition-colors ${active ? 'text-emerald-500' : 'text-gray-400 hover:text-gray-600'}`}>
-                {icon}
-                <span className="text-[10px] font-medium">{label}</span>
-              </button>
-            ))}
+          <div className="bg-white border-t border-gray-200 grid grid-cols-4 py-2 pb-safe flex-shrink-0 lg:hidden">
+            <button className="flex flex-col items-center gap-1 py-1 text-emerald-500" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+              <Scan size={20} />
+              <span className="text-[10px] font-medium">Escanear NFC</span>
+            </button>
+            <button className="flex flex-col items-center gap-1 py-1 text-gray-400 hover:text-gray-600 active:text-emerald-500 transition-colors" onClick={() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })}>
+              <BarChart2 size={20} />
+              <span className="text-[10px] font-medium">Registros</span>
+            </button>
+            <button className="flex flex-col items-center gap-1 py-1 text-gray-400 hover:text-gray-600 active:text-emerald-500 transition-colors" onClick={() => alert(`Cuadrilla Activa: ${selectedCuadrilla?.nombre}\nSupervisor: ${usuario?.nombre}`)}>
+              <Users size={20} />
+              <span className="text-[10px] font-medium">Cuadrilla</span>
+            </button>
+            <button className={`flex flex-col items-center gap-1 py-1 transition-colors ${pendientes > 0 ? 'text-blue-500' : 'text-gray-400 hover:text-gray-600'}`} onClick={syncPendientes} disabled={isSyncing || !isOnline || pendientes === 0}>
+              <RefreshCw size={20} className={isSyncing ? 'animate-spin' : ''} />
+              <span className="text-[10px] font-medium">Sincronizar</span>
+            </button>
           </div>
         </div>
 

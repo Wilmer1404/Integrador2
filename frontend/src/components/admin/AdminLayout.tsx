@@ -201,43 +201,41 @@ export const AdminLayout: React.FC = () => {
       </div>
 
       {/* Menú desplegable móvil */}
-      {mobileMenuOpen && (
-        <div className="md:hidden bg-slate-900 border-b border-slate-800 p-4 space-y-2 text-white animate-fade-in">
-          {menuItems.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => {
-                setActiveTab(item.id);
-                setMobileMenuOpen(false);
-              }}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium ${
-                activeTab === item.id ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              <item.icon className="h-4 w-4" />
-              <span>{item.label}</span>
-            </button>
-          ))}
+      <div className={`md:hidden bg-slate-900 border-b border-slate-800 space-y-2 text-white overflow-hidden transition-all duration-300 ease-in-out ${mobileMenuOpen ? 'max-h-[600px] opacity-100 p-4' : 'max-h-0 opacity-0 p-0'}`}>
+        {menuItems.map((item) => (
           <button
+            key={item.id}
             onClick={() => {
-              setActiveTab('lector-nfc');
+              setActiveTab(item.id);
               setMobileMenuOpen(false);
             }}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium ${
-              activeTab === 'lector-nfc' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+              activeTab === item.id ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'
             }`}
           >
-            <Smartphone className="h-4 w-4 text-blue-400" />
-            <span>Terminal Escáner NFC</span>
+            <item.icon className="h-4 w-4" />
+            <span>{item.label}</span>
           </button>
-          <div className="pt-2 border-t border-slate-800 flex justify-between items-center text-xs">
-            <span className="text-slate-400">{usuario?.nombre} ({usuario?.rol})</span>
-            <button onClick={logout} className="text-red-400 font-semibold hover:underline">
-              Cerrar Sesión
-            </button>
-          </div>
+        ))}
+        <button
+          onClick={() => {
+            setActiveTab('lector-nfc');
+            setMobileMenuOpen(false);
+          }}
+          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium ${
+            activeTab === 'lector-nfc' ? 'bg-blue-600 text-white' : 'text-slate-300 hover:bg-slate-800'
+          }`}
+        >
+          <Smartphone className="h-4 w-4 text-blue-400" />
+          <span>Terminal Escáner NFC</span>
+        </button>
+        <div className="pt-2 border-t border-slate-800 flex justify-between items-center text-xs">
+          <span className="text-slate-400">{usuario?.nombre} ({usuario?.rol})</span>
+          <button onClick={logout} className="text-red-400 font-semibold hover:underline">
+            Cerrar Sesión
+          </button>
         </div>
-      )}
+      </div>
 
       {/* Contenedor Principal */}
       <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">

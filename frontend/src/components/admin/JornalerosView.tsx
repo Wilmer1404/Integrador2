@@ -399,8 +399,8 @@ export const JornalerosView: React.FC = () => {
 
       {/* Modal / Formulario de Alta y Edición de Jornalero */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 relative max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-slate-200 relative max-h-[85dvh] overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
@@ -431,19 +431,19 @@ export const JornalerosView: React.FC = () => {
 
             <form onSubmit={handleSubmit} className="mt-4 space-y-4">
               {/* Sección NFC */}
-              <div className="p-4 bg-slate-900 rounded-xl text-white">
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                    <Wifi className="h-4 w-4" />
-                    Código NFC UID Físico <span className="text-red-400">*</span>
+              <div className="p-3 bg-slate-900 rounded-xl text-white">
+                <div className="flex items-center justify-between mb-2 gap-2">
+                  <label className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5 leading-none">
+                    <Wifi className="h-4 w-4 flex-shrink-0" />
+                    UID Físico <span className="text-red-400">*</span>
                   </label>
                   <button
                     type="button"
                     onClick={handleLeerNfcFisico}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/30 rounded-lg transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/30 rounded-lg transition-colors flex-shrink-0"
                   >
-                    <Sparkles className="h-3 w-3" />
-                    {isScanningNfc ? 'Acerca la tarjeta...' : 'Escanear / Simular NFC'}
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {isScanningNfc ? 'Acercar...' : 'Escanear'}
                   </button>
                 </div>
                 <input
@@ -452,11 +452,8 @@ export const JornalerosView: React.FC = () => {
                   placeholder="Ej: 04:A1:B2:C3:D4:E5:F6"
                   value={nfcUid}
                   onChange={(e) => setNfcUid(e.target.value.toUpperCase())}
-                  className="w-full px-3.5 py-2 font-mono text-sm bg-slate-800 border border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-400 text-emerald-300 placeholder-slate-500"
+                  className="w-full px-3 py-2 font-mono text-sm bg-slate-800 border border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-400 text-emerald-300 placeholder-slate-500"
                 />
-                <p className="text-[11px] text-slate-400 mt-1.5">
-                  El UID es el identificador único del chip físico de la tarjeta del cosechador.
-                </p>
               </div>
 
               {/* DNI */}
