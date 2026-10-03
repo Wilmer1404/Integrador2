@@ -1,0 +1,47 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ "feature/apk-capacitor" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v3
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '20'
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v3
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    - name: Install Frontend Dependencies
+      run: npm install
+      working-directory: frontend
+
+    - name: Build Frontend
+      run: npm run build
+      working-directory: frontend
+
+    - name: Capacitor Sync
+      run: npx cap sync
+      working-directory: frontend
+
+    - name: Build APK with Gradle
+      run: ./gradlew assembleDebug
+      working-directory: frontend/android
+
+    - name: Upload APK
+      uses: actions/upload-artifact@v3
+      with:
+        name: AgroNFC-App
+        path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
