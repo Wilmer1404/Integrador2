@@ -71,35 +71,34 @@ async function main() {
   console.log(`   DNI: ${capataz.dni}`);
   console.log(`   Contraseña: Capataz123!`);
 
-  // 4. Crear Sectores demo
-  const sector1 = await prisma.sector.upsert({
+  // 4. Crear Fundos y Lotes demo
+  const fundo1 = await prisma.fundo.upsert({
     where: {
       empresaId_nombre: {
         empresaId: empresa.id,
-        nombre: 'Sector Norte - Vid Red Globe',
+        nombre: 'Fundo Norte',
       },
     },
     update: {},
     create: {
       empresaId: empresa.id,
-      nombre: 'Sector Norte - Vid Red Globe',
-      hectareas: 14.5,
+      nombre: 'Fundo Norte',
       activo: true,
     },
   });
 
-  const sector2 = await prisma.sector.upsert({
+  await prisma.lote.upsert({
     where: {
-      empresaId_nombre: {
-        empresaId: empresa.id,
-        nombre: 'Sector Sur - Vid Sweet Globe',
+      fundoId_nombre: {
+        fundoId: fundo1.id,
+        nombre: 'Lote A - Vid Red Globe',
       },
     },
     update: {},
     create: {
-      empresaId: empresa.id,
-      nombre: 'Sector Sur - Vid Sweet Globe',
-      hectareas: 18.2,
+      fundoId: fundo1.id,
+      nombre: 'Lote A - Vid Red Globe',
+      hectareas: 14.5,
       activo: true,
     },
   });

@@ -70,11 +70,13 @@ async function main() {
   });
   console.log('✅ Usuarios: SuperAdmin, Admin, 2 Capataces');
 
-  // 5. SECTORES
-  const s1 = await prisma.sector.upsert({ where: { empresaId_nombre: { empresaId: empresa.id, nombre: 'Sector A - Uva Red Globe' } }, update: {}, create: { empresaId: empresa.id, nombre: 'Sector A - Uva Red Globe', hectareas: 8.5 } });
-  const s2 = await prisma.sector.upsert({ where: { empresaId_nombre: { empresaId: empresa.id, nombre: 'Sector B - Uva Thompson' } }, update: {}, create: { empresaId: empresa.id, nombre: 'Sector B - Uva Thompson', hectareas: 6.2 } });
-  const s3 = await prisma.sector.upsert({ where: { empresaId_nombre: { empresaId: empresa.id, nombre: 'Sector C - Mango Kent' } }, update: {}, create: { empresaId: empresa.id, nombre: 'Sector C - Mango Kent', hectareas: 4.8 } });
-  console.log('✅ 3 Sectores');
+  // 5. FUNDOS Y LOTES
+  const f1 = await prisma.fundo.upsert({ where: { empresaId_nombre: { empresaId: empresa.id, nombre: 'Fundo Norte' } }, update: {}, create: { empresaId: empresa.id, nombre: 'Fundo Norte' } });
+  const f2 = await prisma.fundo.upsert({ where: { empresaId_nombre: { empresaId: empresa.id, nombre: 'Fundo Sur' } }, update: {}, create: { empresaId: empresa.id, nombre: 'Fundo Sur' } });
+  
+  const l1 = await prisma.lote.upsert({ where: { fundoId_nombre: { fundoId: f1.id, nombre: 'Lote 1 - Vid' } }, update: {}, create: { fundoId: f1.id, nombre: 'Lote 1 - Vid', hectareas: 8.5 } });
+  const l2 = await prisma.lote.upsert({ where: { fundoId_nombre: { fundoId: f2.id, nombre: 'Lote A - Mango' } }, update: {}, create: { fundoId: f2.id, nombre: 'Lote A - Mango', hectareas: 6.2 } });
+  console.log('✅ 2 Fundos y 2 Lotes');
 
   // 6. CUADRILLAS
   const c1 = await prisma.cuadrilla.upsert({ where: { empresaId_nombre: { empresaId: empresa.id, nombre: 'Cuadrilla Los Halcones' } }, update: {}, create: { empresaId: empresa.id, nombre: 'Cuadrilla Los Halcones', capatazId: capataz1.id } });
@@ -122,7 +124,7 @@ async function main() {
     empresaId: string;
     jornaleroId: string;
     capatazId: string;
-    sectorId: string;
+    loteId: string;
     cantidadJabas: number;
     fechaHoraLectura: Date;
     syncStatus: 'SINCRONIZADO';
@@ -133,9 +135,7 @@ async function main() {
       const escaneosMañana = randomBetween(3, 8);
       const escaneosTarde = randomBetween(2, 6);
       const totalEscaneos = escaneosMañana + escaneosTarde;
-      const sectorId = jornalero.cuadrillaId === c1.id
-        ? (Math.random() > 0.5 ? s1.id : s2.id)
-        : s3.id;
+      const loteId = jornalero.cuadrillaId === c1.id ? l1.id : l2.id;
       const capatazId = jornalero.cuadrillaId === c1.id ? capataz1.id : capataz2.id;
 
       for (let e = 0; e < totalEscaneos; e++) {
@@ -146,7 +146,7 @@ async function main() {
           empresaId: empresa.id,
           jornaleroId: jornalero.id,
           capatazId,
-          sectorId,
+          loteId,
           cantidadJabas: Math.random() > 0.3 ? 1 : 2,
           fechaHoraLectura: daysAgo(dia, hora, randomBetween(0, 59)),
           syncStatus: 'SINCRONIZADO',
