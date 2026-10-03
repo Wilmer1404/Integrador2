@@ -6,7 +6,6 @@ import {
   Edit2,
   Trash2,
   CheckCircle,
-  AlertCircle,
   RefreshCw,
   X,
   ChevronRight,
