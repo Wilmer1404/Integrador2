@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/api_service.dart';
-import 'admin_dashboard_screen.dart';
+import 'admin/admin_layout_screen.dart';
 import 'nfc_terminal_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -35,7 +35,7 @@ class _LoginScreenState extends State<LoginScreen> {
       
       if (rol == 'ADMINISTRADOR' || rol == 'SUPERADMIN') {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
+          MaterialPageRoute(builder: (_) => const AdminLayoutScreen()),
         );
       } else if (rol == 'CAPATAZ') {
         Navigator.of(context).pushReplacement(
