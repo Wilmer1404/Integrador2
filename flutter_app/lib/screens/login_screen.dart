@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/api_service.dart';
+import 'admin_dashboard_screen.dart';
+import 'nfc_terminal_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -32,14 +34,12 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       
       if (rol == 'ADMINISTRADOR' || rol == 'SUPERADMIN') {
-        // TODO: Navegar a Admin Dashboard Screen
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bienvenido Administrador'), backgroundColor: Color(0xFF34D399)),
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const AdminDashboardScreen()),
         );
       } else if (rol == 'CAPATAZ') {
-        // TODO: Navegar a NFC Terminal Screen
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bienvenido Capataz al Terminal NFC'), backgroundColor: Color(0xFF34D399)),
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const NFCTerminalScreen()),
         );
       } else {
         setState(() => _errorMessage = 'Rol no autorizado en la app móvil');
@@ -78,7 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF10B981).withOpacity(0.3), 
+                        color: const Color(0xFF10B981).withValues(alpha: 0.3), 
                         blurRadius: 20, 
                         offset: const Offset(0, 10),
                       )
@@ -109,8 +109,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   padding: const EdgeInsets.all(12),
                   margin: const EdgeInsets.only(bottom: 24),
                   decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.1),
-                    border: Border.all(color: Colors.red.withOpacity(0.3)),
+                    color: Colors.red.withValues(alpha: 0.1),
+                    border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
@@ -130,7 +130,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
                   filled: true,
-                  fillColor: Colors.white.withOpacity(0.05),
+                  fillColor: Colors.white.withValues(alpha: 0.05),
                   hintText: 'DNI, Correo o Usuario',
                   hintStyle: const TextStyle(color: Colors.white38),
                   prefixIcon: const Icon(Icons.person_outline, color: Colors.white54),
@@ -145,7 +145,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
                   filled: true,
-                  fillColor: Colors.white.withOpacity(0.05),
+                  fillColor: Colors.white.withValues(alpha: 0.05),
                   hintText: 'Contraseña',
                   hintStyle: const TextStyle(color: Colors.white38),
                   prefixIcon: const Icon(Icons.lock_outline, color: Colors.white54),
