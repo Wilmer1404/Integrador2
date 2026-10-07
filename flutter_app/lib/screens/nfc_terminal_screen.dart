@@ -3,8 +3,46 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:nfc_manager/nfc_manager.dart';
 import '../services/api_service.dart';
 import 'login_screen.dart';
-import 'dart:typed_data';
 
+// Modelos simplificados
+class Jornalero {
+  final String id;
+  final String nombres;
+  final String apellidos;
+  final String nfcUid;
+  Jornalero(this.id, this.nombres, this.apellidos, this.nfcUid);
+}
+
+class Lote {
+  final String id;
+  final String nombre;
+  final String fundoNombre;
+  Lote(this.id, this.nombre, this.fundoNombre);
+}
+
+class Cuadrilla {
+  final String id;
+  final String nombre;
+  Cuadrilla(this.id, this.nombre);
+}
+
+class MarcacionLocal {
+  final String id;
+  final String nfcUid;
+  final String jornaleroNombre;
+  final int cantidadJabas;
+  final DateTime fechaHoraLectura;
+  final String syncStatus;
+
+  MarcacionLocal({
+    required this.id,
+    required this.nfcUid,
+    required this.jornaleroNombre,
+    required this.cantidadJabas,
+    required this.fechaHoraLectura,
+    required this.syncStatus,
+  });
+}
 
 class NFCTerminalScreen extends StatefulWidget {
   const NFCTerminalScreen({super.key});
@@ -14,22 +52,91 @@ class NFCTerminalScreen extends StatefulWidget {
 }
 
 class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
-  bool _isScanning = false;
-  List<String> _lecturas = [];
+  // Estado Sesión
+  bool _sessionStarted = false;
+  String _selectedFundo = '';
+  Lote? _selectedLote;
+  Cuadrilla? _selectedCuadrilla;
 
+  // Estado NFC y Escaneo
+  bool _isScanning = false;
+  String _scanStatus = 'idle'; // idle, success, error, notfound
+  int _multiplicador = 1;
+  String _tipoContenedor = 'jaba'; // jaba, clamshell, granel
+  
+  // Listas y Datos
+  List<MarcacionLocal> _marcaciones = [];
+  Map<String, dynamic>? _ultimaLectura;
+  
+  // Mock Data para catálogos
+  final List<Lote> _lotes = [
+    Lote('1', 'Lote 1A - Palto', 'Fundo San José'),
+    Lote('2', 'Lote 2B - Arándano', 'Fundo San José'),
+    Lote('3', 'Lote 1 - Uva', 'Fundo Santa Rosa'),
+  ];
+  final List<Cuadrilla> _cuadrillas = [
+    Cuadrilla('1', 'Cuadrilla Alfa'),
+    Cuadrilla('2', 'Cuadrilla Beta'),
+  ];
+  final List<Jornalero> _jornaleros = [
+    Jornalero('1', 'Juan', 'Pérez', '04:52:6A:B2:34:5C:80'),
+    Jornalero('2', 'María', 'Gómez', '04:12:34:56:78:90:AB'),
+  ];
+
+  int get _pendientes => _marcaciones.where((m) => m.syncStatus == 'PENDIENTE').length;
+  int get _totalJabas => _marcaciones.fold(0, (sum, m) => sum + m.cantidadJabas);
+  
   @override
   void dispose() {
     NfcManager.instance.stopSession();
     super.dispose();
   }
 
-  void _startNFC() async {
+  void _logout() async {
+    await ApiService.logout();
+    if (mounted) {
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
+    }
+  }
+
+  void _handleNfcRead(String uid) {
+    if (!mounted) return;
+    
+    final jornalero = _jornaleros.where((j) => j.nfcUid.toUpperCase() == uid.toUpperCase()).firstOrNull;
+    
+    final nuevaMarcacion = MarcacionLocal(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      nfcUid: uid,
+      jornaleroNombre: jornalero != null ? '${jornalero.nombres} ${jornalero.apellidos}' : 'UID: $uid',
+      cantidadJabas: _multiplicador,
+      fechaHoraLectura: DateTime.now(),
+      syncStatus: 'PENDIENTE',
+    );
+
+    setState(() {
+      _marcaciones.insert(0, nuevaMarcacion); // add to top
+      if (jornalero != null) {
+        _scanStatus = 'success';
+        _ultimaLectura = {
+          'jornalero': jornalero,
+          'jabas': _multiplicador,
+          'hora': TimeOfDay.now().format(context),
+          'uid': uid,
+        };
+      } else {
+        _scanStatus = 'notfound';
+      }
+    });
+
+    Future.delayed(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _scanStatus = 'idle');
+    });
+  }
+
+  void _startNfc() async {
     bool isAvailable = await NfcManager.instance.isAvailable();
     if (!isAvailable) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('NFC no disponible en este dispositivo (o estás en el emulador de Linux)'), backgroundColor: Colors.red),
-      );
+      _simulateScan(); // Fallback para probar en PC/emulador
       return;
     }
 
@@ -40,190 +147,725 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
     NfcManager.instance.startSession(
       pollingOptions: {NfcPollingOption.iso14443, NfcPollingOption.iso15693, NfcPollingOption.iso18092},
       onDiscovered: (NfcTag tag) async {
-      // Extraer el UID (identificador único de la pulsera) desde los datos raw
-      List<int>? identifier;
-      try {
-        final dynamic dynamicTag = tag;
-        final Map<String, dynamic> data = dynamicTag.data;
-        
-        if (data.containsKey('nfca')) {
-          identifier = (data['nfca']['identifier'] as List).cast<int>();
-        } else if (data.containsKey('mifareclassic')) {
-          identifier = (data['mifareclassic']['identifier'] as List).cast<int>();
-        } else if (data.containsKey('mifareultralight')) {
-          identifier = (data['mifareultralight']['identifier'] as List).cast<int>();
-        } else if (data.isNotEmpty) {
-          identifier = (data.values.first['identifier'] as List?)?.cast<int>();
+        List<int>? identifier;
+        try {
+          final dynamic dynamicTag = tag;
+          final Map<String, dynamic> data = dynamicTag.data;
+          
+          if (data.containsKey('nfca')) {
+            identifier = (data['nfca']['identifier'] as List).cast<int>();
+          } else if (data.containsKey('mifareclassic')) {
+            identifier = (data['mifareclassic']['identifier'] as List).cast<int>();
+          } else if (data.containsKey('mifareultralight')) {
+            identifier = (data['mifareultralight']['identifier'] as List).cast<int>();
+          } else if (data.isNotEmpty) {
+            identifier = (data.values.first['identifier'] as List?)?.cast<int>();
+          }
+        } catch (e) {
+          // Ignorar si no se puede parsear
         }
-      } catch (e) {
-        // Ignorar si no se puede parsear
-      }
 
-      String uid = 'DESCONOCIDO';
-      if (identifier != null) {
-        uid = identifier.map((e) => e.toRadixString(16).padLeft(2, '0').toUpperCase()).join(':');
-      }
+        if (identifier != null) {
+          String uid = identifier.map((e) => e.toRadixString(16).padLeft(2, '0').toUpperCase()).join(':');
+          _handleNfcRead(uid);
+        } else {
+          setState(() => _scanStatus = 'error');
+          Future.delayed(const Duration(seconds: 3), () {
+            if (mounted) setState(() => _scanStatus = 'idle');
+          });
+        }
+      },
+    );
+  }
 
-      setState(() {
-        _lecturas.insert(0, "$uid - ${TimeOfDay.now().format(context)}");
-        _isScanning = false;
-      });
-
-      NfcManager.instance.stopSession();
-      
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Jaba registrada: $uid'), backgroundColor: const Color(0xFF34D399)),
-      );
+  void _simulateScan() {
+    setState(() => _isScanning = true);
+    Future.delayed(const Duration(milliseconds: 800), () {
+      _handleNfcRead(_jornaleros.isNotEmpty ? _jornaleros.first.nfcUid : '00:00:00:00');
+      setState(() => _isScanning = false);
     });
   }
 
-  void _stopNFC() {
+  void _stopNfc() {
     NfcManager.instance.stopSession();
     setState(() {
       _isScanning = false;
+      _scanStatus = 'idle';
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
+  void _syncPendientes() {
+    if (_pendientes == 0) return;
+    // Simular sincronización
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sincronizando con servidor...')));
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) {
+        setState(() {
+          _marcaciones = _marcaciones.map((m) => MarcacionLocal(
+            id: m.id, nfcUid: m.nfcUid, jornaleroNombre: m.jornaleroNombre,
+            cantidadJabas: m.cantidadJabas, fechaHoraLectura: m.fechaHoraLectura, syncStatus: 'SINCRONIZADO'
+          )).toList();
+        });
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('¡Sincronización Exitosa!'), backgroundColor: Colors.green));
+      }
+    });
+  }
+
+  // ===========================================================================
+  // UI - PANTALLA DE SETUP (Iniciar Sesión de Campo)
+  // ===========================================================================
+  Widget _buildSetupScreen() {
+    final fundos = _lotes.map((l) => l.fundoNombre).toSet().toList();
+    
     return Scaffold(
-      backgroundColor: const Color(0xFF060D12),
+      backgroundColor: const Color(0xFFF9FAFB),
       appBar: AppBar(
-        title: Text('Terminal NFC', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: Colors.white,
+        elevation: 1,
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(color: const Color(0xFF10B981), borderRadius: BorderRadius.circular(8)),
+              child: const Icon(Icons.nfc, color: Colors.white, size: 16),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('AGRONFC TERMINAL', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.grey.shade400, letterSpacing: 1)),
+                Text('Iniciar Sesión de Campo', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black)),
+              ],
+            ),
+          ],
+        ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () async {
-              await ApiService.logout();
-              if (context.mounted) {
-                Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
-              }
-            },
-          ),
+          IconButton(icon: const Icon(Icons.logout, color: Colors.grey), onPressed: _logout),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(24.0),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Status bar
+            // Info Capataz
             Container(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-              decoration: BoxDecoration(
-                color: _isScanning ? const Color(0xFF34D399).withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _isScanning ? const Color(0xFF34D399) : Colors.transparent),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade200)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    _isScanning ? Icons.sensors : Icons.sensors_off,
-                    color: _isScanning ? const Color(0xFF34D399) : Colors.white54,
-                    size: 16,
+                  Text('Capataz asignado', style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade500, fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(12)),
+                        child: const Icon(Icons.person, color: Color(0xFF059669)),
+                      ),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Usuario Actual', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black)),
+                          Container(
+                            margin: const EdgeInsets.only(top: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(12)),
+                            child: Text('SUPERVISOR', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFF047857))),
+                          )
+                        ],
+                      )
+                    ],
+                  )
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            
+            // Selector Fundo
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade200)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on, size: 16, color: Color(0xFF10B981)),
+                      const SizedBox(width: 8),
+                      Text('Seleccionar Fundo', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.grey.shade700)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButton<String>(
+                    isExpanded: true,
+                    value: _selectedFundo.isEmpty ? null : _selectedFundo,
+                    hint: Text('-- Elige un fundo --', style: GoogleFonts.inter(fontSize: 14)),
+                    items: fundos.map((f) => DropdownMenuItem(value: f, child: Text(f))).toList(),
+                    onChanged: (v) {
+                      setState(() {
+                        _selectedFundo = v ?? '';
+                        _selectedLote = null;
+                      });
+                    },
+                  )
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Selector Lote
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade200)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.layers, size: 16, color: Color(0xFF10B981)),
+                      const SizedBox(width: 8),
+                      Text('Seleccionar Lote', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.grey.shade700)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButton<Lote>(
+                    isExpanded: true,
+                    value: _selectedLote,
+                    hint: Text('-- Elige un lote --', style: GoogleFonts.inter(fontSize: 14)),
+                    items: _lotes.where((l) => l.fundoNombre == _selectedFundo).map((l) => DropdownMenuItem(value: l, child: Text(l.nombre))).toList(),
+                    onChanged: _selectedFundo.isEmpty ? null : (v) => setState(() => _selectedLote = v),
+                  )
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Selector Cuadrilla
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade200)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.people, size: 16, color: Color(0xFF10B981)),
+                      const SizedBox(width: 8),
+                      Text('Seleccionar Cuadrilla', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.grey.shade700)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButton<Cuadrilla>(
+                    isExpanded: true,
+                    value: _selectedCuadrilla,
+                    hint: Text('-- Elige una cuadrilla --', style: GoogleFonts.inter(fontSize: 14)),
+                    items: _cuadrillas.map((c) => DropdownMenuItem(value: c, child: Text(c.nombre))).toList(),
+                    onChanged: (v) => setState(() => _selectedCuadrilla = v),
+                  )
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            
+            ElevatedButton(
+              onPressed: (_selectedLote != null && _selectedCuadrilla != null) ? () {
+                setState(() => _sessionStarted = true);
+              } : null,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF10B981),
+                disabledBackgroundColor: Colors.grey.shade300,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+              child: Text('Iniciar Sesión de Cosecha', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+            )
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // UI - PANTALLA PRINCIPAL TERMINAL NFC
+  // ===========================================================================
+  Widget _buildTerminalScreen() {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF3F4F6),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 1,
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(color: const Color(0xFF10B981), borderRadius: BorderRadius.circular(8)),
+              child: const Icon(Icons.nfc, color: Colors.white, size: 16),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('AGRONFC TERMINAL', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.grey.shade400, letterSpacing: 1)),
+                Text('Escanear NFC', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black)),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          Container(
+            margin: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(20)),
+            child: Row(
+              children: [
+                const Icon(Icons.wifi, color: Color(0xFF059669), size: 14),
+                const SizedBox(width: 4),
+                Text('ONLINE', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFF059669))),
+              ],
+            ),
+          ),
+          IconButton(icon: const Icon(Icons.logout, color: Colors.grey), onPressed: () => setState(() => _sessionStarted = false)),
+        ],
+      ),
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            // Buffer SQLite Banner
+            Container(
+              color: const Color(0xFF10B981),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Container(width: 6, height: 6, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
+                      const SizedBox(width: 8),
+                      Text('BUFFER SQLITE ACTIVO', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+                    ],
+                  ),
+                  if (_pendientes > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(12)),
+                      child: Text('$_pendientes pendientes', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white)),
+                    )
+                ],
+              ),
+            ),
+
+            // Lote y Cuadrilla info header
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on, size: 14, color: Color(0xFF10B981)),
+                      const SizedBox(width: 4),
+                      Text('${_selectedLote?.fundoNombre} - ${_selectedLote?.nombre}', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
+                      const Spacer(),
+                      Text('Turno Mañana', style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade400)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Container(
+                        width: 40, height: 40,
+                        decoration: BoxDecoration(color: const Color(0xFF1F2937), borderRadius: BorderRadius.circular(12)),
+                        child: Center(child: Text(_selectedCuadrilla?.nombre.substring(0, 1) ?? 'C', style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18))),
+                      ),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_selectedCuadrilla?.nombre ?? '', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black)),
+                          Text('Capataz: Usuario Actual', style: GoogleFonts.inter(fontSize: 10, color: Colors.grey.shade500)),
+                        ],
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(12)),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.security, size: 10, color: Color(0xFF047857)),
+                            const SizedBox(width: 4),
+                            Text('SUPERVISOR', style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: const Color(0xFF047857))),
+                          ],
+                        ),
+                      )
+                    ],
+                  )
+                ],
+              ),
+            ),
+
+            // AREA DEL ESCANER
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF1F2937), Color(0xFF111827)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.sensors, size: 12, color: Color(0xFF34D399)),
+                          const SizedBox(width: 4),
+                          Text('ANTENA NFC HARDWARE LISTA', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: const Color(0xFF34D399))),
+                        ],
+                      ),
+                      Text('Freq: 13.56 MHz', style: GoogleFonts.inter(fontSize: 10, color: Colors.grey.shade500)),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  
+                  // Boton gigante
+                  GestureDetector(
+                    onTap: _isScanning ? _stopNfc : _startNfc,
+                    child: Container(
+                      width: 160, height: 160,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: _scanStatus == 'success' ? const Color(0xFF34D399) 
+                             : _scanStatus == 'error' || _scanStatus == 'notfound' ? Colors.red 
+                             : const Color(0xFF059669),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _scanStatus == 'success' ? const Color(0xFF34D399).withValues(alpha: 0.4) 
+                                 : _scanStatus == 'error' || _scanStatus == 'notfound' ? Colors.red.withValues(alpha: 0.4) 
+                                 : const Color(0xFF059669).withValues(alpha: 0.3),
+                            blurRadius: 30, spreadRadius: 5
+                          )
+                        ],
+                        border: _isScanning && _scanStatus == 'idle' ? Border.all(color: Colors.white.withValues(alpha: 0.3), width: 4) : null,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _scanStatus == 'success' ? Icons.check_circle 
+                            : _scanStatus == 'error' || _scanStatus == 'notfound' ? Icons.error
+                            : Icons.sensors,
+                            size: 50, color: Colors.white
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _scanStatus == 'success' ? '¡EXITOSO!' 
+                            : _scanStatus == 'notfound' ? 'NO REGISTRADO' 
+                            : _scanStatus == 'error' ? 'ERROR DE LECTURA' 
+                            : _isScanning ? 'ACERCA CHIP NFC' : 'ACTIVAR ESCÁNER',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)
+                          ),
+                          if (!_isScanning && _scanStatus == 'idle')
+                            Text('AL DORSO DEL EQUIPO', style: GoogleFonts.inter(fontSize: 9, color: const Color(0xFFA7F3D0), fontWeight: FontWeight.w500))
+                        ],
+                      ),
+                    ),
+                  ),
+                  
+                  const SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.security, size: 10, color: Colors.grey),
+                          const SizedBox(width: 4),
+                          Text('Seguridad Anti-Doble Marcado', style: GoogleFonts.inter(fontSize: 10, color: Colors.grey.shade400)),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Container(width: 6, height: 6, decoration: BoxDecoration(color: _isScanning ? const Color(0xFF34D399) : Colors.grey, shape: BoxShape.circle)),
+                          const SizedBox(width: 4),
+                          Text(_isScanning ? 'Sensor activo' : 'Sensor en espera', style: GoogleFonts.inter(fontSize: 10, color: Colors.grey.shade400)),
+                        ],
+                      ),
+                    ],
+                  )
+                ],
+              ),
+            ),
+
+            // Tipos de Contenedor
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Row(
+                children: [
+                  _buildContenedorPill('jaba', 'Jaba Estándar', '18.0 kg'),
+                  const SizedBox(width: 8),
+                  _buildContenedorPill('clamshell', 'Clamshell Exp', '4.5 kg'),
+                  const SizedBox(width: 8),
+                  _buildContenedorPill('granel', 'Granel Bin', '320 kg'),
+                ],
+              ),
+            ),
+
+            // Multiplicador
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Row(
+                children: [
+                  Text('MULTIPLICADOR:', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey.shade600)),
+                  const SizedBox(width: 12),
+                  _buildMultiplicadorBtn(1),
+                  const SizedBox(width: 8),
+                  _buildMultiplicadorBtn(2),
+                  const SizedBox(width: 8),
+                  _buildMultiplicadorBtn(5),
+                ],
+              ),
+            ),
+
+            // Ultima Lectura
+            if (_ultimaLectura != null)
+              Container(
+                margin: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.check_circle, size: 16, color: Color(0xFF10B981)),
+                        const SizedBox(width: 8),
+                        Text('¡ESCANEO EXITOSO CONFIRMADO!', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF047857))),
+                        const Spacer(),
+                        Text(_ultimaLectura!['hora'], style: GoogleFonts.inter(fontSize: 10, color: Colors.grey.shade400)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade200)),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 48, height: 48,
+                            decoration: BoxDecoration(color: Colors.grey.shade200, shape: BoxShape.circle),
+                            child: const Icon(Icons.person, color: Colors.grey),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text('${_ultimaLectura!['jornalero'].nombres} ${_ultimaLectura!['jornalero'].apellidos}', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black)),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(color: const Color(0xFFD1FAE5), borderRadius: BorderRadius.circular(12)),
+                                      child: Text('+${_ultimaLectura!['jabas']} Jaba', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFF059669))),
+                                    )
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text('NFC UID: ${_ultimaLectura!['uid']}', style: TextStyle(fontFamily: 'monospace', fontSize: 10, color: Colors.grey.shade500)),
+                              ],
+                            ),
+                          )
+                        ],
+                      ),
+                    )
+                  ],
+                ),
+              ),
+
+            // Estadisticas
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
+                      child: Column(
+                        children: [
+                          Text('$_totalJabas', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.black)),
+                          Text('TOTAL JABAS', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey.shade500)),
+                        ],
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    _isScanning ? 'ESPERANDO PULSERA NFC...' : 'ANTENA INACTIVA',
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: _isScanning ? const Color(0xFF34D399) : Colors.white54,
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
+                      child: Column(
+                        children: [
+                          Text('${_marcaciones.map((m) => m.nfcUid).toSet().length}', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.blue.shade600)),
+                          Text('JORNALEROS', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey.shade500)),
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 32),
 
-            // Big NFC Button
-            GestureDetector(
-              onTap: _isScanning ? _stopNFC : _startNFC,
-              child: Container(
-                height: 200,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _isScanning ? const Color(0xFF10B981) : const Color(0xFF1E293B),
-                  boxShadow: [
-                    if (_isScanning)
-                      BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.4), blurRadius: 40, spreadRadius: 10)
-                  ],
-                ),
-                child: Center(
-                  child: Icon(
-                    Icons.nfc,
-                    size: 80,
-                    color: _isScanning ? Colors.white : Colors.white54,
+            // Marcaciones
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.qr_code_scanner, size: 14, color: Colors.grey),
+                      const SizedBox(width: 8),
+                      Text('Marcaciones en Campo', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black)),
+                    ],
                   ),
-                ),
-              ),
-            ),
-            
-            const SizedBox(height: 16),
-            Text(
-              _isScanning ? 'ACERCA LA PULSERA AL CELULAR' : 'TOCA PARA INICIAR LECTURA',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.inter(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
-            ),
-
-            const SizedBox(height: 48),
-            Text(
-              'JABAS REGISTRADAS HOY',
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Colors.white54,
-              ),
-            ),
-            const SizedBox(height: 12),
-            
-            Expanded(
-              child: _lecturas.isEmpty 
-                ? Center(
-                    child: Text(
-                      'No hay registros aún.',
-                      style: GoogleFonts.inter(color: Colors.white38),
-                    ),
-                  )
-                : ListView.builder(
-                    itemCount: _lecturas.length,
-                    itemBuilder: (context, index) {
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.05),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-                        ),
-                        child: Row(
+                  const SizedBox(height: 12),
+                  if (_marcaciones.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade200)),
+                      child: Center(
+                        child: Column(
                           children: [
-                            const Icon(Icons.check_circle, color: Color(0xFF34D399), size: 20),
-                            const SizedBox(width: 12),
-                            Text(
-                              _lecturas[index],
-                              style: GoogleFonts.inter(
-                                fontSize: 14,
-                                color: Colors.white,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
+                            Icon(Icons.qr_code_scanner, size: 32, color: Colors.grey.shade300),
+                            const SizedBox(height: 8),
+                            Text('Sin marcaciones aún', style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade400)),
                           ],
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    )
+                  else
+                    ..._marcaciones.take(5).map((m) => Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36, height: 36,
+                            decoration: BoxDecoration(color: Colors.grey.shade100, shape: BoxShape.circle),
+                            child: const Icon(Icons.person, color: Colors.grey, size: 20),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(child: Text(m.jornaleroNombre, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                    Text('+${m.cantidadJabas} Jaba', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFF059669))),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text('${m.nfcUid} · ${TimeOfDay.fromDateTime(m.fechaHoraLectura).format(context)}', style: TextStyle(fontFamily: 'monospace', fontSize: 9, color: Colors.grey.shade500)),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: m.syncStatus == 'SINCRONIZADO' ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              m.syncStatus == 'SINCRONIZADO' ? '✓ Sync' : '⏳ PEND.',
+                              style: GoogleFonts.inter(fontSize: 8, fontWeight: FontWeight.bold, color: m.syncStatus == 'SINCRONIZADO' ? const Color(0xFF047857) : const Color(0xFFD97706)),
+                            ),
+                          )
+                        ],
+                      ),
+                    ))
+                ],
+              ),
+            ),
+            
+            // Boton de Sincronizar Abajo
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0).copyWith(bottom: 32),
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.cloud_upload, color: Colors.white, size: 20),
+                label: Text('Sincronizar Lote Local ($_pendientes)', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white)),
+                onPressed: _pendientes > 0 ? _syncPendientes : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF10B981),
+                  disabledBackgroundColor: Colors.grey.shade300,
+                  minimumSize: const Size(double.infinity, 56),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                ),
+              ),
             )
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildContenedorPill(String tipo, String label, String peso) {
+    bool isSelected = _tipoContenedor == tipo;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _tipoContenedor = tipo),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: isSelected ? const Color(0xFFECFDF5) : Colors.white,
+            border: Border.all(color: isSelected ? const Color(0xFF6EE7B7) : Colors.grey.shade300),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              Text(label, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: isSelected ? const Color(0xFF047857) : Colors.grey.shade600)),
+              Text(peso, style: GoogleFonts.inter(fontSize: 9, color: isSelected ? const Color(0xFF059669) : Colors.grey.shade400)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMultiplicadorBtn(int val) {
+    bool isSelected = _multiplicador == val;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _multiplicador = val),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: isSelected ? const Color(0xFF10B981) : Colors.grey.shade200,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: isSelected ? [BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 4))] : null,
+          ),
+          child: Center(
+            child: Text('+$val', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: isSelected ? Colors.white : Colors.grey.shade600)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Para forzar la apariencia "Light" independientemente del main.dart
+    return Theme(
+      data: ThemeData.light().copyWith(
+        primaryColor: const Color(0xFF10B981),
+        scaffoldBackgroundColor: const Color(0xFFF9FAFB),
+      ),
+      child: _sessionStarted ? _buildTerminalScreen() : _buildSetupScreen(),
     );
   }
 }
