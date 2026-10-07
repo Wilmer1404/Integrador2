@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/login_screen.dart';
-import 'screens/admin_dashboard_screen.dart';
+import 'screens/admin/admin_layout_screen.dart';
 import 'screens/nfc_terminal_screen.dart';
 
 void main() {
@@ -41,7 +41,7 @@ class AgroMonitorApp extends StatelessWidget {
           if (snapshot.data?['isLoggedIn'] == true) {
             final rol = snapshot.data?['rol'];
             if (rol == 'ADMINISTRADOR' || rol == 'SUPERADMIN') {
-              return const AdminDashboardScreen();
+              return const AdminLayoutScreen();
             } else if (rol == 'CAPATAZ') {
               return const NFCTerminalScreen();
             }

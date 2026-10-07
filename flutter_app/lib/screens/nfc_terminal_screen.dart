@@ -165,7 +165,7 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
     }
 
     try {
-      bool isAvailable = await NfcManager.instance.isAvailable();
+      bool isAvailable = await NfcManager.instance.checkAvailability();
       if (!isAvailable) {
         _simulateScan(); // Fallback para probar
         return;

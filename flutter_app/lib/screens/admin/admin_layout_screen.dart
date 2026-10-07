@@ -38,8 +38,11 @@ class _AdminLayoutScreenState extends State<AdminLayoutScreen> with SingleTicker
   void _toggleMenu() {
     setState(() {
       _isMenuOpen = !_isMenuOpen;
-      if (_isMenuOpen) _menuAnimController.forward();
-      else _menuAnimController.reverse();
+      if (_isMenuOpen) {
+        _menuAnimController.forward();
+      } else {
+        _menuAnimController.reverse();
+      }
     });
   }
 
@@ -125,7 +128,7 @@ class _AdminLayoutScreenState extends State<AdminLayoutScreen> with SingleTicker
                     // Dropdown Menu
                     SizeTransition(
                       sizeFactor: _menuAnim,
-                      axisAlignment: 1.0,
+                      // SizeTransition default alignment used
                       child: Container(
                         color: const Color(0xFF0F172A),
                         padding: const EdgeInsets.all(16),

@@ -130,7 +130,7 @@ class _JornalerosViewState extends State<JornalerosView> {
                           return;
                         }
 
-                        bool isAvailable = await NfcManager.instance.isAvailable();
+                        bool isAvailable = await NfcManager.instance.checkAvailability();
                         if (!isAvailable) {
                           if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('NFC no disponible en este dispositivo')));
                           return;
