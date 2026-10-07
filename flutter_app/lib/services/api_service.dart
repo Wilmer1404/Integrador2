@@ -44,4 +44,60 @@ class ApiService {
     final prefs = await SharedPreferences.getInstance();
     return prefs.containsKey('jwt_token');
   }
+
+  static Future<Map<String, String>> _getHeaders() async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('jwt_token');
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
+  }
+
+  static Future<List<dynamic>> getJornaleros() async {
+    final res = await http.get(Uri.parse('$baseUrl/jornaleros'), headers: await _getHeaders());
+    if (res.statusCode == 200) {
+      final json = jsonDecode(res.body);
+      return json['data'] ?? json;
+    }
+    throw Exception('Error cargando jornaleros');
+  }
+
+  static Future<List<dynamic>> getFundos() async {
+    final res = await http.get(Uri.parse('$baseUrl/fundos'), headers: await _getHeaders());
+    if (res.statusCode == 200) {
+      final json = jsonDecode(res.body);
+      return json['data'] ?? json;
+    }
+    throw Exception('Error cargando fundos');
+  }
+
+  static Future<List<dynamic>> getCuadrillas() async {
+    final res = await http.get(Uri.parse('$baseUrl/cuadrillas'), headers: await _getHeaders());
+    if (res.statusCode == 200) {
+      final json = jsonDecode(res.body);
+      return json['data'] ?? json;
+    }
+    throw Exception('Error cargando cuadrillas');
+  }
+
+  static Future<void> syncCosecha(List<Map<String, dynamic>> registros) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/cosecha/sync'),
+      headers: await _getHeaders(),
+      body: jsonEncode({'registros': registros}),
+    );
+    if (res.statusCode != 200 && res.statusCode != 201) {
+      throw Exception('Error sincronizando cosecha');
+    }
+  }
+
+  static Future<Map<String, dynamic>> getDashboardStats() async {
+    final res = await http.get(Uri.parse('$baseUrl/dashboard/stats'), headers: await _getHeaders());
+    if (res.statusCode == 200) {
+      final json = jsonDecode(res.body);
+      return json['data'] ?? json;
+    }
+    throw Exception('Error cargando estadísticas');
+  }
 }

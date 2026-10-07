@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:nfc_manager/nfc_manager.dart';
+import 'dart:io';
 import '../services/api_service.dart';
 import 'login_screen.dart';
 
@@ -67,28 +68,52 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
   // Listas y Datos
   List<MarcacionLocal> _marcaciones = [];
   Map<String, dynamic>? _ultimaLectura;
+  bool _catalogLoaded = false;
   
-  // Mock Data para catálogos
-  final List<Lote> _lotes = [
-    Lote('1', 'Lote 1A - Palto', 'Fundo San José'),
-    Lote('2', 'Lote 2B - Arándano', 'Fundo San José'),
-    Lote('3', 'Lote 1 - Uva', 'Fundo Santa Rosa'),
-  ];
-  final List<Cuadrilla> _cuadrillas = [
-    Cuadrilla('1', 'Cuadrilla Alfa'),
-    Cuadrilla('2', 'Cuadrilla Beta'),
-  ];
-  final List<Jornalero> _jornaleros = [
-    Jornalero('1', 'Juan', 'Pérez', '04:52:6A:B2:34:5C:80'),
-    Jornalero('2', 'María', 'Gómez', '04:12:34:56:78:90:AB'),
-  ];
+  List<Lote> _lotes = [];
+  List<Cuadrilla> _cuadrillas = [];
+  List<Jornalero> _jornaleros = [];
 
   int get _pendientes => _marcaciones.where((m) => m.syncStatus == 'PENDIENTE').length;
   int get _totalJabas => _marcaciones.fold(0, (sum, m) => sum + m.cantidadJabas);
   
   @override
+  void initState() {
+    super.initState();
+    _downloadCatalogue();
+  }
+
+  Future<void> _downloadCatalogue() async {
+    try {
+      final jData = await ApiService.getJornaleros();
+      final fData = await ApiService.getFundos();
+      final cData = await ApiService.getCuadrillas();
+      
+      List<Lote> flatLotes = [];
+      for (var f in fData) {
+        if (f['lotes'] != null) {
+          for (var l in f['lotes']) {
+            flatLotes.add(Lote(l['id']?.toString() ?? '', l['nombre'] ?? '', f['nombre'] ?? ''));
+          }
+        }
+      }
+      
+      setState(() {
+        _jornaleros = jData.map((j) => Jornalero(j['id']?.toString() ?? '', j['nombres'] ?? '', j['apellidos'] ?? '', j['nfcUid'] ?? '')).toList();
+        _lotes = flatLotes;
+        _cuadrillas = cData.map((c) => Cuadrilla(c['id']?.toString() ?? '', c['nombre'] ?? '')).toList();
+        _catalogLoaded = true;
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error cargando catálogo: $e')));
+    }
+  }
+
+  @override
   void dispose() {
-    NfcManager.instance.stopSession();
+    if (Platform.isAndroid || Platform.isIOS) {
+      NfcManager.instance.stopSession();
+    }
     super.dispose();
   }
 
@@ -134,9 +159,19 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
   }
 
   void _startNfc() async {
-    bool isAvailable = await NfcManager.instance.isAvailable();
-    if (!isAvailable) {
-      _simulateScan(); // Fallback para probar en PC/emulador
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      _simulateScan();
+      return;
+    }
+
+    try {
+      bool isAvailable = await NfcManager.instance.isAvailable();
+      if (!isAvailable) {
+        _simulateScan(); // Fallback para probar
+        return;
+      }
+    } catch (e) {
+      _simulateScan();
       return;
     }
 
@@ -187,18 +222,35 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
   }
 
   void _stopNfc() {
-    NfcManager.instance.stopSession();
+    if (Platform.isAndroid || Platform.isIOS) {
+      NfcManager.instance.stopSession();
+    }
     setState(() {
       _isScanning = false;
       _scanStatus = 'idle';
     });
   }
 
-  void _syncPendientes() {
+  void _syncPendientes() async {
     if (_pendientes == 0) return;
-    // Simular sincronización
+    
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sincronizando con servidor...')));
-    Future.delayed(const Duration(seconds: 2), () {
+    try {
+      final pendientesList = _marcaciones.where((m) => m.syncStatus == 'PENDIENTE').toList();
+      final payload = pendientesList.map((m) => {
+        'id': m.id,
+        'nfcUid': m.nfcUid,
+        'jornaleroId': _jornaleros.where((j) => j.nfcUid == m.nfcUid).firstOrNull?.id,
+        'jornaleroNombre': m.jornaleroNombre,
+        'loteId': _selectedLote?.id,
+        'cuadrillaId': _selectedCuadrilla?.id,
+        'cantidadJabas': m.cantidadJabas,
+        'fechaHoraLectura': m.fechaHoraLectura.toIso8601String(),
+        'syncStatus': 'PENDIENTE'
+      }).toList();
+
+      await ApiService.syncCosecha(payload);
+      
       if (mounted) {
         setState(() {
           _marcaciones = _marcaciones.map((m) => MarcacionLocal(
@@ -208,7 +260,11 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
         });
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('¡Sincronización Exitosa!'), backgroundColor: Colors.green));
       }
-    });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al sincronizar: $e'), backgroundColor: Colors.red));
+      }
+    }
   }
 
   // ===========================================================================
@@ -368,6 +424,26 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
                 ],
               ),
             ),
+            const SizedBox(height: 12),
+            
+            // Catálogo Status
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: _catalogLoaded ? const Color(0xFFECFDF5) : const Color(0xFFFFFBEB),
+                border: Border.all(color: _catalogLoaded ? const Color(0xFFA7F3D0) : const Color(0xFFFDE68A)),
+                borderRadius: BorderRadius.circular(12)
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.storage, size: 14, color: _catalogLoaded ? const Color(0xFF047857) : const Color(0xFFD97706)),
+                  const SizedBox(width: 8),
+                  Text(_catalogLoaded ? 'Catálogo listo: ${_jornaleros.length} jornaleros' : 'Cargando catálogo...', 
+                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _catalogLoaded ? const Color(0xFF047857) : const Color(0xFFD97706))),
+                ],
+              ),
+            ),
+            
             const SizedBox(height: 24),
             
             ElevatedButton(
