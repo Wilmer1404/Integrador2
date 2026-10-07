@@ -58,7 +58,7 @@ class ApiService {
     final res = await http.get(Uri.parse('$baseUrl/jornaleros'), headers: await _getHeaders());
     if (res.statusCode == 200) {
       final json = jsonDecode(res.body);
-      return json['data'] ?? json;
+      return (json is List) ? json : (json['data'] ?? []);
     }
     throw Exception('Error cargando jornaleros');
   }
@@ -67,7 +67,7 @@ class ApiService {
     final res = await http.get(Uri.parse('$baseUrl/fundos'), headers: await _getHeaders());
     if (res.statusCode == 200) {
       final json = jsonDecode(res.body);
-      return json['data'] ?? json;
+      return (json is List) ? json : (json['data'] ?? []);
     }
     throw Exception('Error cargando fundos');
   }
@@ -76,7 +76,7 @@ class ApiService {
     final res = await http.get(Uri.parse('$baseUrl/cuadrillas'), headers: await _getHeaders());
     if (res.statusCode == 200) {
       final json = jsonDecode(res.body);
-      return json['data'] ?? json;
+      return (json is List) ? json : (json['data'] ?? []);
     }
     throw Exception('Error cargando cuadrillas');
   }
@@ -93,10 +93,10 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>> getDashboardStats() async {
-    final res = await http.get(Uri.parse('$baseUrl/dashboard/stats'), headers: await _getHeaders());
+    final res = await http.get(Uri.parse('$baseUrl/cosecha/dashboard'), headers: await _getHeaders());
     if (res.statusCode == 200) {
       final json = jsonDecode(res.body);
-      return json['data'] ?? json;
+      return (json is Map<String, dynamic>) ? json : (json['data'] ?? json);
     }
     throw Exception('Error cargando estadísticas');
   }
