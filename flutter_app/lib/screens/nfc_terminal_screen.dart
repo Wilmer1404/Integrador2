@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:nfc_manager/nfc_manager.dart';
+import 'package:nfc_manager/nfc_manager_android.dart';
 import 'dart:io';
 import '../services/api_service.dart';
 import 'login_screen.dart';
@@ -165,7 +166,7 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
     }
 
     try {
-      bool isAvailable = await NfcManager.instance.checkAvailability();
+      bool isAvailable = await NfcManager.instance.isAvailable();
       if (!isAvailable) {
         _simulateScan(); // Fallback para probar
         return;
@@ -184,20 +185,12 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
       onDiscovered: (NfcTag tag) async {
         List<int>? identifier;
         try {
-          final dynamic dynamicTag = tag;
-          final Map<String, dynamic> data = dynamicTag.data;
-          
-          if (data.containsKey('nfca')) {
-            identifier = (data['nfca']['identifier'] as List).cast<int>();
-          } else if (data.containsKey('mifareclassic')) {
-            identifier = (data['mifareclassic']['identifier'] as List).cast<int>();
-          } else if (data.containsKey('mifareultralight')) {
-            identifier = (data['mifareultralight']['identifier'] as List).cast<int>();
-          } else if (data.isNotEmpty) {
-            identifier = (data.values.first['identifier'] as List?)?.cast<int>();
+          final androidTag = NfcTagAndroid.from(tag);
+          if (androidTag != null && androidTag.id.isNotEmpty) {
+            identifier = androidTag.id;
           }
         } catch (e) {
-          // Ignorar si no se puede parsear
+          print('Error leyendo NFC: $e');
         }
 
         if (identifier != null) {
@@ -542,8 +535,14 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
                     children: [
                       const Icon(Icons.location_on, size: 14, color: Color(0xFF10B981)),
                       const SizedBox(width: 4),
-                      Text('${_selectedLote?.fundoNombre} - ${_selectedLote?.nombre}', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
-                      const Spacer(),
+                      Expanded(
+                        child: Text(
+                          '${_selectedLote?.fundoNombre} - ${_selectedLote?.nombre}', 
+                          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.grey.shade600),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Text('Turno Mañana', style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade400)),
                     ],
                   ),
@@ -594,12 +593,14 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.sensors, size: 12, color: Color(0xFF34D399)),
-                          const SizedBox(width: 4),
-                          Text('ANTENA NFC HARDWARE LISTA', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: const Color(0xFF34D399))),
-                        ],
+                      Expanded(
+                        child: Row(
+                          children: [
+                            const Icon(Icons.sensors, size: 12, color: Color(0xFF34D399)),
+                            const SizedBox(width: 4),
+                            Expanded(child: Text('ANTENA NFC HARDWARE LISTA', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: const Color(0xFF34D399)), overflow: TextOverflow.ellipsis)),
+                          ],
+                        ),
                       ),
                       Text('Freq: 13.56 MHz', style: GoogleFonts.inter(fontSize: 10, color: Colors.grey.shade500)),
                     ],

@@ -15,16 +15,19 @@ class ApiService {
   }
 
   // Auth
-  static Future<Map<String, dynamic>> login(String email, String password) async {
+  static Future<Map<String, dynamic>> login(String identificador, String password) async {
     final res = await http.post(
       Uri.parse('$baseUrl/auth/login'),
       headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'email': email, 'password': password}),
+      body: jsonEncode({'identificador': identificador, 'password': password}),
     );
     if (res.statusCode == 200) {
       final data = jsonDecode(res.body);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('jwt_token', data['token']);
+      if (data['usuario'] != null && data['usuario']['rol'] != null) {
+        await prefs.setString('user_rol', data['usuario']['rol']);
+      }
       return data;
     }
     throw Exception('Error en login: ${res.body}');

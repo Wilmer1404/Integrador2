@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:nfc_manager/nfc_manager.dart';
+import 'package:nfc_manager/nfc_manager_android.dart';
 import '../../services/api_service.dart';
 import 'dart:io';
 
@@ -130,7 +131,7 @@ class _JornalerosViewState extends State<JornalerosView> {
                           return;
                         }
 
-                        bool isAvailable = await NfcManager.instance.checkAvailability();
+                        bool isAvailable = await NfcManager.instance.isAvailable();
                         if (!isAvailable) {
                           if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('NFC no disponible en este dispositivo')));
                           return;
@@ -142,17 +143,16 @@ class _JornalerosViewState extends State<JornalerosView> {
                           onDiscovered: (NfcTag tag) async {
                           String uidStr = 'DESCONOCIDO';
                           try {
-                            final dynamic dynamicTag = tag;
-                            final Map<String, dynamic> data = dynamicTag.data;
-                            
-                            if (data.containsKey('nfca') && data['nfca']['identifier'] != null) {
-                              List<int> bytes = List<int>.from(data['nfca']['identifier']);
-                              uidStr = bytes.map((b) => b.toRadixString(16).padLeft(2, '0').toUpperCase()).join(':');
-                            } else if (data.containsKey('mifareclassic') && data['mifareclassic']['identifier'] != null) {
-                              List<int> bytes = List<int>.from(data['mifareclassic']['identifier']);
-                              uidStr = bytes.map((b) => b.toRadixString(16).padLeft(2, '0').toUpperCase()).join(':');
+                            final androidTag = NfcTagAndroid.from(tag);
+                            if (androidTag != null && androidTag.id.isNotEmpty) {
+                              uidStr = androidTag.id.map((b) => b.toRadixString(16).padLeft(2, '0').toUpperCase()).join(':');
+                            } else {
+                              uidStr = 'NO_ES_ANDROID_O_NO_ID';
                             }
-                          } catch (_) {}
+                          } catch (e) {
+                            uidStr = 'ERR: $e';
+                            print('Error leyendo NFC: $e');
+                          }
 
                           setDialogState(() {
                             uidCtrl.text = uidStr;

@@ -328,13 +328,22 @@ class _FundosViewState extends State<FundosView> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.layers, size: 16, color: Color(0xFF10B981)),
-                                      const SizedBox(width: 8),
-                                      Text('Lotes en ${fundo['nombre']}', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey.shade700)),
-                                    ],
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.layers, size: 16, color: Color(0xFF10B981)),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Lotes en ${fundo['nombre']}', 
+                                            style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey.shade700),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
+                                  const SizedBox(width: 8),
                                   TextButton.icon(
                                     onPressed: () => _openLoteDialog(fundo['id']),
                                     icon: const Icon(Icons.add, size: 16),
