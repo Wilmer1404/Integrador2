@@ -1,125 +1,80 @@
 # ==========================================
-# Environment Variables & Secrets
-# ==========================================
-.env
-.env.*
-!.env.example
-!.env.template
-
-# ==========================================
-# Dependencies
+# 1. NODE / JAVASCRIPT (Backend & Frontend)
 # ==========================================
 node_modules/
-/.pnp
-.pnp.js
-.yarn/cache
-.yarn/unplugged
-.yarn/build-state.yml
-.yarn/install-state.gz
-.pnpm-store/
-
-# ==========================================
-# Build & Compilation Outputs
-# ==========================================
 dist/
 build/
-out/
-bin/
-obj/
-*.tsbuildinfo
-
-# Frontend Framework Builds & Caches (Vite, Next.js, etc.)
-.next/
-.nuxt/
-.serverless/
-.fusebox/
-.dynamodb/
-
-# Vite specific
-vite.config.ts.timestamp-*
-vite.config.js.timestamp-*
-*.local
-
-# ==========================================
-# Database & Prisma
-# ==========================================
-*.db
-*.db-journal
-*.sqlite
-*.sqlite3
-*.sqlite-journal
-
-# Prisma generated outputs if customized (keep schema.prisma & migrations)
-# prisma/client/
-
-# ==========================================
-# Logs & Diagnostic Files
-# ==========================================
-logs/
-*.log
+.env
+.env.*.local
+.env.local
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-lerna-debug.log*
-report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
-
-# ==========================================
-# Testing & Code Coverage
-# ==========================================
-coverage/
-.nyc_output/
-.node_repl_history
-*.lcov
-.playwright/
-cypress/videos/
-cypress/screenshots/
-
-# ==========================================
-# IDEs & Code Editors
-# ==========================================
-# Visual Studio Code
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
-*.code-workspace
-
-# JetBrains (WebStorm, IntelliJ, etc.)
-.idea/
-*.iws
-*.iml
-*.ipr
-
-# Sublime Text & Vim
-*.sublime-workspace
-*.sublime-project
-*.swp
-*.swo
-*~
-
-# ==========================================
-# Operating System Files
-# ==========================================
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
-Thumbs.db
-desktop.ini
 
 # ==========================================
-# Temporary Files & Caches
+# 2. FLUTTER / DART (Mobile App)
 # ==========================================
-.cache/
-.parcel-cache/
-.eslintcache
-.stylelintcache
-.prettiercache
-.turbo/
-.terser-tmp/
-tmp/
-temp/
+# Symbolication related
+app.dSYM/
+app.xcarchive/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+flutter_app/build/
+flutter_app/.dart_tool/
+
+# Android related
+**/android/app/src/debug/AndroidManifest.xml
+**/android/app/src/profile/AndroidManifest.xml
+**/android/key.properties
+*.jks
+*.keystore
+
+# iOS/XCode related
+**/ios/**/*.mode1v3
+**/ios/**/*.mode2v3
+**/ios/**/*.pbxuser
+**/ios/**/*.perspectivev3
+**/ios/**/*.xcuserstate
+**/ios/Flutter/App.framework
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/app.flx
+**/ios/Flutter/app.zip
+**/ios/Flutter/flutter_assets/
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Pods/
+**/ios/.symlinks/
+
+# Exceptions to above rules.
+!**/ios/**/default.pbxuser
+
+# ==========================================
+# 3. PRISMA (Base de datos)
+# ==========================================
+backend/prisma/*.db
+backend/prisma/*.db-journal
+backend/prisma/migrations/
+
+# ==========================================
+# 4. IDEs & Editores (VS Code, IntelliJ, etc)
+# ==========================================
+.idea/
+.vscode/
+*.iml
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
