@@ -22,7 +22,8 @@ interface UltimaLectura { jornalero: Jornalero; jabas: number; hora: string; uid
 
 // ── Offline store ──────────────────────────────────────────────────────────────
 const store = localforage.createInstance({ name: 'agronfc', storeName: 'capataz_terminal' });
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api';
+const rawUrl = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api').trim().replace(/\/+$/, '');
+const API_URL = rawUrl.endsWith('/api') ? rawUrl : `${rawUrl}/api`;
 
 // Tipo de contenedor seleccionado
 type TipoContenedor = 'jaba' | 'clamshell' | 'granel';

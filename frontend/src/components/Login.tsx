@@ -17,8 +17,9 @@ const Login: React.FC = () => {
     setIsLoading(true);
 
     try {
-      // Usamos el host del backend local por defecto (puerto 3000)
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+      // Normalizar la URL de la API asegurando que termine en /api
+      const rawUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').trim().replace(/\/+$/, '');
+      const API_URL = rawUrl.endsWith('/api') ? rawUrl : `${rawUrl}/api`;
       const response = await fetch(`${API_URL}/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

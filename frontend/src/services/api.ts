@@ -1,5 +1,6 @@
 // Configuración base de la API
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+const rawUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').trim().replace(/\/+$/, '');
+const API_URL = rawUrl.endsWith('/api') ? rawUrl : `${rawUrl}/api`;
 
 const getHeaders = (token?: string | null) => {
   const authToken = token || localStorage.getItem('token');

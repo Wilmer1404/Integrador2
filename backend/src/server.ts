@@ -33,10 +33,14 @@ app.get('/api/health', async (req: Request, res: Response) => {
   }
 });
 
-// Rutas de Autenticación
+// Rutas de Autenticación (compatibles con y sin prefijo /api)
 app.post('/api/auth/login', loginUser as any);
 app.post('/api/auth/register-company', registerCompany as any); // Público
 app.post('/api/auth/register', protect as any, registerUser as any); // Protegido
+
+app.post('/auth/login', loginUser as any);
+app.post('/auth/register-company', registerCompany as any);
+app.post('/auth/register', protect as any, registerUser as any);
 
 // Rutas del Negocio (Multi-tenant por req.user.empresaId)
 app.use('/api/fundos', fundoRoutes);
