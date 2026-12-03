@@ -6,8 +6,11 @@ import { CuadrillasView } from './CuadrillasView';
 import { JornalerosView } from './JornalerosView';
 import { CapatacesView } from './CapatacesView';
 import { IncidentesView } from './IncidentesView';
+import { MonitoreoView } from './MonitoreoView';
+import { ContinuidadView } from './ContinuidadView';
 import NfcReader from '../../NfcReader';
 import {
+  Activity,
   BarChart3,
   MapPin,
   Users,
@@ -16,6 +19,7 @@ import {
   LogOut,
   Leaf,
   ChevronRight,
+  LifeBuoy,
   ShieldCheck,
   ShieldAlert,
   Building2,
@@ -23,7 +27,16 @@ import {
   X,
 } from 'lucide-react';
 
-type TabType = 'dashboard' | 'fundos' | 'capataces' | 'cuadrillas' | 'jornaleros' | 'incidentes' | 'lector-nfc';
+type TabType =
+  | 'dashboard'
+  | 'fundos'
+  | 'capataces'
+  | 'cuadrillas'
+  | 'jornaleros'
+  | 'monitoreo'
+  | 'incidentes'
+  | 'continuidad'
+  | 'lector-nfc';
 
 export const AdminLayout: React.FC = () => {
   const { usuario, logout } = useAuth();
@@ -63,11 +76,25 @@ export const AdminLayout: React.FC = () => {
       description: 'Enrolamiento de tarjetas físicas',
     },
     {
+      id: 'monitoreo' as TabType,
+      label: 'Monitoreo y Eventos',
+      icon: Activity,
+      badge: 'Live',
+      description: 'Telemetría y eventos ITIL',
+    },
+    {
       id: 'incidentes' as TabType,
       label: 'Gestión de Incidentes',
       icon: ShieldAlert,
       badge: 'ITIL',
       description: 'Matriz P1-P4, Escalamiento y KPIs',
+    },
+    {
+      id: 'continuidad' as TabType,
+      label: 'Continuidad (DRP)',
+      icon: LifeBuoy,
+      badge: 'RPO/RTO',
+      description: 'Backups, BIA y simulacros',
     },
   ];
 
@@ -253,7 +280,9 @@ export const AdminLayout: React.FC = () => {
         {activeTab === 'capataces' && <CapatacesView />}
         {activeTab === 'cuadrillas' && <CuadrillasView />}
         {activeTab === 'jornaleros' && <JornalerosView />}
+        {activeTab === 'monitoreo' && <MonitoreoView />}
         {activeTab === 'incidentes' && <IncidentesView />}
+        {activeTab === 'continuidad' && <ContinuidadView />}
         {activeTab === 'lector-nfc' && (
           <div className="max-w-md mx-auto">
             <div className="mb-4 text-center">

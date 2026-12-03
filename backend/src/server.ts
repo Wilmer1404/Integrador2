@@ -12,6 +12,9 @@ import jornaleroRoutes from './routes/jornaleroRoutes';
 import cosechaRoutes from './routes/cosechaRoutes';
 import usuarioRoutes from './routes/usuarioRoutes';
 import incidenteRoutes from './routes/incidenteRoutes';
+import monitoreoRoutes from './routes/monitoreoRoutes';
+import continuidadRoutes from './routes/continuidadRoutes';
+import { registrarEventoSistema } from './controllers/monitoreoController';
 
 // Cargar variables de entorno
 dotenv.config();
@@ -50,6 +53,8 @@ app.use('/api/jornaleros', jornaleroRoutes);
 app.use('/api/cosecha', cosechaRoutes);
 app.use('/api/usuarios', usuarioRoutes);
 app.use('/api/incidentes', incidenteRoutes);
+app.use('/api/monitoreo', monitoreoRoutes);
+app.use('/api/continuidad', continuidadRoutes);
 
 // Endpoint para recibir la sincronización offline (PROTEGIDO)
 app.post('/api/cosecha/sync', protect as any, async (req: AuthRequest, res: Response): Promise<void> => {
@@ -207,6 +212,17 @@ app.post('/api/cosecha/sync', protect as any, async (req: AuthRequest, res: Resp
       })),
       skipDuplicates: true, // Clave para offline: si el UUID ya existe, lo ignora y no crashea
     });
+
+    if (resultado.count > 0) {
+      void registrarEventoSistema({
+        empresaId: user.empresaId!,
+        origen: 'Sincronización Offline',
+        tipo: 'INFORMATIVO',
+        codigoEvento: 'EVT-SYNC-OK',
+        mensaje: `Sincronización exitosa: ${resultado.count} registros de cosecha guardados.`,
+        estadoHttp: 200,
+      });
+    }
 
     res.status(200).json({
       status: 'success',

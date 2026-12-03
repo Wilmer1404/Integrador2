@@ -360,4 +360,100 @@ export const api = {
     if (!res.ok) throw new Error((await res.json()).error || 'Error al generar incidentes demo');
     return res.json();
   },
+
+  // Punto 2: Monitoreo y Gestión de Eventos
+  async getMonitoreo(tipo?: string) {
+    const qs = tipo ? `?tipo=${encodeURIComponent(tipo)}` : '';
+    const res = await fetch(`${API_URL}/monitoreo${qs}`, {
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al obtener monitoreo');
+    return res.json();
+  },
+
+  async ejecutarHealthCheck() {
+    const res = await fetch(`${API_URL}/monitoreo/health-check`, {
+      method: 'POST',
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al ejecutar sonda');
+    return res.json();
+  },
+
+  async createEventoManual(data: {
+    origen: string;
+    tipo: 'INFORMATIVO' | 'ADVERTENCIA' | 'CRITICO';
+    codigoEvento?: string;
+    mensaje: string;
+  }) {
+    const res = await fetch(`${API_URL}/monitoreo/eventos`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al registrar evento');
+    return res.json();
+  },
+
+  async escalarEventoAIncidente(eventoId: string) {
+    const res = await fetch(`${API_URL}/monitoreo/eventos/${eventoId}/escalar-incidente`, {
+      method: 'POST',
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al escalar evento');
+    return res.json();
+  },
+
+  async sembrarEventosDemo() {
+    const res = await fetch(`${API_URL}/monitoreo/sembrar-demo`, {
+      method: 'POST',
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al sembrar eventos demo');
+    return res.json();
+  },
+
+  // Punto 4: Gestión de Continuidad del Servicio (BCM / DRP)
+  async getContinuidad() {
+    const res = await fetch(`${API_URL}/continuidad`, {
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al obtener datos de continuidad');
+    return res.json();
+  },
+
+  async ejecutarRespaldoBd() {
+    const res = await fetch(`${API_URL}/continuidad/respaldo`, {
+      method: 'POST',
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al generar respaldo');
+    return res.json();
+  },
+
+  async registrarSimulacroContinuidad(data: {
+    tipo: 'RESPALDO_BD' | 'PRUEBA_RESTORE' | 'SIMULACRO_OFFLINE' | 'PRUEBA_CARGA';
+    titulo: string;
+    resultado: 'EXITOSO' | 'CON_OBSERVACIONES' | 'FALLIDO';
+    rpoMin: number;
+    rtoMin: number;
+    detalle: string;
+  }) {
+    const res = await fetch(`${API_URL}/continuidad/simulacro`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al registrar simulacro');
+    return res.json();
+  },
+
+  async sembrarContinuidadDemo() {
+    const res = await fetch(`${API_URL}/continuidad/sembrar-demo`, {
+      method: 'POST',
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al sembrar evidencias de continuidad');
+    return res.json();
+  },
 };

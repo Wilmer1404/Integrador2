@@ -56,6 +56,25 @@ enum NivelEscalamiento {
   N3
 }
 
+enum TipoEvento {
+  INFORMATIVO
+  ADVERTENCIA
+  CRITICO
+}
+
+enum TipoContinuidad {
+  RESPALDO_BD
+  PRUEBA_RESTORE
+  SIMULACRO_OFFLINE
+  PRUEBA_CARGA
+}
+
+enum ResultadoContinuidad {
+  EXITOSO
+  CON_OBSERVACIONES
+  FALLIDO
+}
+
 // ----------------------------------------------------------------------
 // EMPRESA (Multi-tenant)
 // ----------------------------------------------------------------------
@@ -74,8 +93,10 @@ model Empresa {
   fundos     Fundo[]
   cuadrillas Cuadrilla[]
   jornaleros Jornalero[]
-  registros  RegistroCosecha[]
-  incidentes Incidente[]
+  registros             RegistroCosecha[]
+  incidentes            Incidente[]
+  eventos               EventoSistema[]
+  registrosContinuidad  RegistroContinuidad[]
 
   @@index([ruc])
 }
@@ -103,6 +124,7 @@ model Usuario {
   incidentesReportados Incidente[]          @relation("IncidentesReportados")
   incidentesAsignados  Incidente[]          @relation("IncidentesAsignados")
   accionesIncidente    HistorialIncidente[]
+  pruebasContinuidad   RegistroContinuidad[]
 
   @@index([empresaId])
   @@index([email])
@@ -277,4 +299,50 @@ model HistorialIncidente {
   usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
 
   @@index([incidenteId, createdAt])
+}
+
+// ----------------------------------------------------------------------
+// MONITOREO Y GESTIÓN DE EVENTOS (ITIL)
+// ----------------------------------------------------------------------
+model EventoSistema {
+  id           String     @id @default(uuid())
+  empresaId    String
+  origen       String     @db.VarChar(80) // API Express, Base de Datos Neon, Terminal NFC, Auth JWT
+  tipo         TipoEvento
+  codigoEvento String     @db.VarChar(40) // EVT-HEALTH, EVT-LOGIN-FAIL, EVT-SYNC-OK, etc.
+  mensaje      String     @db.Text
+  latenciaMs   Int?
+  estadoHttp   Int?
+  atendido     Boolean    @default(false)
+  incidenteId  String?
+  createdAt    DateTime   @default(now())
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, tipo])
+  @@index([empresaId, createdAt])
+}
+
+// ----------------------------------------------------------------------
+// GESTIÓN DE CONTINUIDAD DEL SERVICIO (BCM / DRP)
+// ----------------------------------------------------------------------
+model RegistroContinuidad {
+  id           String               @id @default(uuid())
+  empresaId    String
+  ejecutadoPorId String
+  tipo         TipoContinuidad
+  titulo       String               @db.VarChar(180)
+  resultado    ResultadoContinuidad @default(EXITOSO)
+  rpoMin       Int // Punto objetivo de recuperación logrado (min)
+  rtoMin       Int // Tiempo de recuperación logrado (min)
+  detalle      String               @db.Text
+  checksum     String?              @db.VarChar(80) // SHA-256 del respaldo o evidencia
+  totalFilas   Int?
+  createdAt    DateTime             @default(now())
+
+  empresa      Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  ejecutadoPor Usuario @relation(fields: [ejecutadoPorId], references: [id], onDelete: Restrict)
+
+  @@index([empresaId, createdAt])
+  @@index([empresaId, tipo])
 }
