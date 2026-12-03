@@ -11,6 +11,7 @@ import cuadrillaRoutes from './routes/cuadrillaRoutes';
 import jornaleroRoutes from './routes/jornaleroRoutes';
 import cosechaRoutes from './routes/cosechaRoutes';
 import usuarioRoutes from './routes/usuarioRoutes';
+import incidenteRoutes from './routes/incidenteRoutes';
 
 // Cargar variables de entorno
 dotenv.config();
@@ -48,6 +49,7 @@ app.use('/api/cuadrillas', cuadrillaRoutes);
 app.use('/api/jornaleros', jornaleroRoutes);
 app.use('/api/cosecha', cosechaRoutes);
 app.use('/api/usuarios', usuarioRoutes);
+app.use('/api/incidentes', incidenteRoutes);
 
 // Endpoint para recibir la sincronización offline (PROTEGIDO)
 app.post('/api/cosecha/sync', protect as any, async (req: AuthRequest, res: Response): Promise<void> => {

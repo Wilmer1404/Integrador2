@@ -5,6 +5,7 @@ import { FundosView } from './FundosView';
 import { CuadrillasView } from './CuadrillasView';
 import { JornalerosView } from './JornalerosView';
 import { CapatacesView } from './CapatacesView';
+import { IncidentesView } from './IncidentesView';
 import NfcReader from '../../NfcReader';
 import {
   BarChart3,
@@ -16,12 +17,13 @@ import {
   Leaf,
   ChevronRight,
   ShieldCheck,
+  ShieldAlert,
   Building2,
   Menu,
   X,
 } from 'lucide-react';
 
-type TabType = 'dashboard' | 'fundos' | 'capataces' | 'cuadrillas' | 'jornaleros' | 'lector-nfc';
+type TabType = 'dashboard' | 'fundos' | 'capataces' | 'cuadrillas' | 'jornaleros' | 'incidentes' | 'lector-nfc';
 
 export const AdminLayout: React.FC = () => {
   const { usuario, logout } = useAuth();
@@ -59,6 +61,13 @@ export const AdminLayout: React.FC = () => {
       label: 'Jornaleros (NFC)',
       icon: CreditCard,
       description: 'Enrolamiento de tarjetas físicas',
+    },
+    {
+      id: 'incidentes' as TabType,
+      label: 'Gestión de Incidentes',
+      icon: ShieldAlert,
+      badge: 'ITIL',
+      description: 'Matriz P1-P4, Escalamiento y KPIs',
     },
   ];
 
@@ -244,6 +253,7 @@ export const AdminLayout: React.FC = () => {
         {activeTab === 'capataces' && <CapatacesView />}
         {activeTab === 'cuadrillas' && <CuadrillasView />}
         {activeTab === 'jornaleros' && <JornalerosView />}
+        {activeTab === 'incidentes' && <IncidentesView />}
         {activeTab === 'lector-nfc' && (
           <div className="max-w-md mx-auto">
             <div className="mb-4 text-center">

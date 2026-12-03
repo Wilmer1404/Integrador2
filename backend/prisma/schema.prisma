@@ -21,6 +21,41 @@ enum SyncStatus {
   CONFLICTO
 }
 
+enum ImpactoIncidente {
+  CRITICO
+  ALTO
+  MEDIO
+  BAJO
+}
+
+enum UrgenciaIncidente {
+  INMEDIATA
+  ALTA
+  MEDIA
+  BAJA
+}
+
+enum PrioridadIncidente {
+  P1
+  P2
+  P3
+  P4
+}
+
+enum EstadoIncidente {
+  ABIERTO
+  EN_ATENCION
+  ESCALADO
+  RESUELTO
+  CERRADO
+}
+
+enum NivelEscalamiento {
+  N1
+  N2
+  N3
+}
+
 // ----------------------------------------------------------------------
 // EMPRESA (Multi-tenant)
 // ----------------------------------------------------------------------
@@ -40,6 +75,7 @@ model Empresa {
   cuadrillas Cuadrilla[]
   jornaleros Jornalero[]
   registros  RegistroCosecha[]
+  incidentes Incidente[]
 
   @@index([ruc])
 }
@@ -61,9 +97,12 @@ model Usuario {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  empresa          Empresa?          @relation(fields: [empresaId], references: [id], onDelete: Restrict)
-  cuadrillas       Cuadrilla[] // Cuadrillas a las que este usuario está asignado como capataz
-  registrosCosecha RegistroCosecha[] // Registros creados por este usuario
+  empresa              Empresa?             @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  cuadrillas           Cuadrilla[] // Cuadrillas a las que este usuario está asignado como capataz
+  registrosCosecha     RegistroCosecha[] // Registros creados por este usuario
+  incidentesReportados Incidente[]          @relation("IncidentesReportados")
+  incidentesAsignados  Incidente[]          @relation("IncidentesAsignados")
+  accionesIncidente    HistorialIncidente[]
 
   @@index([empresaId])
   @@index([email])
@@ -185,4 +224,57 @@ model RegistroCosecha {
   @@index([jornaleroId])
   @@index([capatazId])
   @@index([loteId])
+}
+
+// ----------------------------------------------------------------------
+// GESTIÓN DE INCIDENTES (ITIL / Transformación Digital)
+// ----------------------------------------------------------------------
+model Incidente {
+  id                  String             @id @default(uuid())
+  codigo              String             @db.VarChar(20) // Ej: INC-0001
+  empresaId           String
+  titulo              String             @db.VarChar(180)
+  descripcion         String             @db.Text
+  categoria           String             @db.VarChar(80) // Ej: Hardware NFC, Sincronización, Red/Cloud, Base de Datos, Acceso
+  impacto             ImpactoIncidente
+  urgencia            UrgenciaIncidente
+  prioridad           PrioridadIncidente
+  estado              EstadoIncidente    @default(ABIERTO)
+  nivelEscalamiento   NivelEscalamiento  @default(N1)
+  slaRespuestaMin     Int // SLA objetivo MTTA en minutos según P1-P4
+  slaResolucionMin    Int // SLA objetivo MTTR en minutos según P1-P4
+  reportadoPorId      String
+  asignadoAId         String?
+  notasResolucion     String?            @db.Text
+  acknowledgedAt      DateTime? // Timestamp para cálculo de MTTA
+  escalatedAt         DateTime?
+  resolvedAt          DateTime? // Timestamp para cálculo de MTTR y cumplimiento SLA
+  closedAt            DateTime?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  empresa      Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  reportadoPor Usuario              @relation("IncidentesReportados", fields: [reportadoPorId], references: [id], onDelete: Restrict)
+  asignadoA    Usuario?             @relation("IncidentesAsignados", fields: [asignadoAId], references: [id], onDelete: SetNull)
+  historial    HistorialIncidente[]
+
+  @@unique([empresaId, codigo])
+  @@index([empresaId, estado])
+  @@index([empresaId, prioridad])
+  @@index([createdAt])
+}
+
+model HistorialIncidente {
+  id          String            @id @default(uuid())
+  incidenteId String
+  usuarioId   String
+  accion      String            @db.VarChar(60) // REGISTRO, RECONOCIMIENTO, ESCALAMIENTO, RESOLUCION, CIERRE
+  detalle     String            @db.Text
+  nivel       NivelEscalamiento
+  createdAt   DateTime          @default(now())
+
+  incidente Incidente @relation(fields: [incidenteId], references: [id], onDelete: Cascade)
+  usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([incidenteId, createdAt])
 }

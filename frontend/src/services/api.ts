@@ -274,4 +274,90 @@ export const api = {
     if (!res.ok) throw new Error((await res.json()).error || 'Error al sincronizar cosecha');
     return res.json();
   },
+
+  // Gestión de Incidentes (ITIL: Priorización P1-P4, Escalamiento N1-N3, MTTA/MTTR/SLA)
+  async getIncidentes(params?: { estado?: string; prioridad?: string; nivel?: string }) {
+    const query = new URLSearchParams();
+    if (params?.estado) query.set('estado', params.estado);
+    if (params?.prioridad) query.set('prioridad', params.prioridad);
+    if (params?.nivel) query.set('nivel', params.nivel);
+    const qs = query.toString();
+    const res = await fetch(`${API_URL}/incidentes${qs ? `?${qs}` : ''}`, {
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al obtener incidentes');
+    return res.json();
+  },
+
+  async createIncidente(data: {
+    titulo: string;
+    descripcion: string;
+    categoria: string;
+    impacto: 'CRITICO' | 'ALTO' | 'MEDIO' | 'BAJO';
+    urgencia: 'INMEDIATA' | 'ALTA' | 'MEDIA' | 'BAJA';
+  }) {
+    const res = await fetch(`${API_URL}/incidentes`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al registrar incidente');
+    return res.json();
+  },
+
+  async reconocerIncidente(id: string) {
+    const res = await fetch(`${API_URL}/incidentes/${id}/reconocer`, {
+      method: 'PATCH',
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al reconocer incidente');
+    return res.json();
+  },
+
+  async escalarIncidente(id: string, data: { nivel?: 'N1' | 'N2' | 'N3'; motivo?: string }) {
+    const res = await fetch(`${API_URL}/incidentes/${id}/escalar`, {
+      method: 'PATCH',
+      headers: getHeaders(),
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al escalar incidente');
+    return res.json();
+  },
+
+  async resolverIncidente(id: string, notasResolucion: string) {
+    const res = await fetch(`${API_URL}/incidentes/${id}/resolver`, {
+      method: 'PATCH',
+      headers: getHeaders(),
+      body: JSON.stringify({ notasResolucion }),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al resolver incidente');
+    return res.json();
+  },
+
+  async cerrarIncidente(id: string) {
+    const res = await fetch(`${API_URL}/incidentes/${id}/cerrar`, {
+      method: 'PATCH',
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al cerrar incidente');
+    return res.json();
+  },
+
+  async deleteIncidente(id: string) {
+    const res = await fetch(`${API_URL}/incidentes/${id}`, {
+      method: 'DELETE',
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al eliminar incidente');
+    return res.json();
+  },
+
+  async sembrarIncidentesDemo() {
+    const res = await fetch(`${API_URL}/incidentes/sembrar-demo`, {
+      method: 'POST',
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error((await res.json()).error || 'Error al generar incidentes demo');
+    return res.json();
+  },
 };
