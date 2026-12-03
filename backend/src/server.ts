@@ -61,34 +61,157 @@ app.post('/api/cosecha/sync', protect as any, async (req: AuthRequest, res: Resp
     return;
   }
 
+  if (registros.length === 0) {
+    res.status(400).json({ error: 'El lote de sincronización está vacío. Envíe al menos un registro.' });
+    return;
+  }
+
   if (!user || !user.empresaId) {
     res.status(403).json({ error: 'Usuario no pertenece a una empresa válida.' });
     return;
   }
 
+  interface RegistroValidado {
+    id: string;
+    jornaleroId: string;
+    loteId: string;
+    cantidadJabas: number;
+    fechaHoraLectura: Date;
+  }
+
+  const registrosValidados: RegistroValidado[] = [];
+  const erroresValidacion: string[] = [];
+
+  registros.forEach((registro: any, index: number) => {
+    if (!registro || typeof registro !== 'object') {
+      erroresValidacion.push(`Registro[${index}]: formato inválido (se esperaba un objeto).`);
+      return;
+    }
+
+    const camposInvalidos: string[] = [];
+
+    const id = typeof registro.id === 'string' ? registro.id.trim() : '';
+    if (!id) {
+      camposInvalidos.push('id');
+    }
+
+    const jornaleroId = typeof registro.jornaleroId === 'string' ? registro.jornaleroId.trim() : '';
+    if (!jornaleroId) {
+      camposInvalidos.push('jornaleroId');
+    }
+
+    const rawLoteId = registro.loteId || registro.sectorId;
+    const loteId = typeof rawLoteId === 'string' ? rawLoteId.trim() : '';
+    if (!loteId) {
+      camposInvalidos.push('loteId');
+    }
+
+    let cantidadJabas = 1;
+    if (registro.cantidadJabas !== undefined && registro.cantidadJabas !== null) {
+      if (
+        typeof registro.cantidadJabas !== 'number' ||
+        !Number.isInteger(registro.cantidadJabas) ||
+        registro.cantidadJabas <= 0
+      ) {
+        camposInvalidos.push('cantidadJabas (debe ser un entero positivo)');
+      } else {
+        cantidadJabas = registro.cantidadJabas;
+      }
+    }
+
+    const rawFecha = typeof registro.fechaHoraLectura === 'string' ? registro.fechaHoraLectura.trim() : '';
+    const fechaParsed = rawFecha ? new Date(rawFecha) : null;
+    if (!rawFecha || !fechaParsed || Number.isNaN(fechaParsed.getTime())) {
+      camposInvalidos.push('fechaHoraLectura (debe ser una fecha ISO válida)');
+    }
+
+    if (camposInvalidos.length > 0) {
+      erroresValidacion.push(`Registro[${index}]: campos inválidos o faltantes: ${camposInvalidos.join(', ')}`);
+      return;
+    }
+
+    registrosValidados.push({
+      id,
+      jornaleroId,
+      loteId,
+      cantidadJabas,
+      fechaHoraLectura: fechaParsed!,
+    });
+  });
+
+  if (erroresValidacion.length > 0) {
+    res.status(400).json({
+      error: `Hay ${erroresValidacion.length} registro(s) inválido(s): ${erroresValidacion.join(' | ')}`,
+      detalles: erroresValidacion,
+    });
+    return;
+  }
+
   try {
+    const empresaId = user.empresaId;
+    const jornaleroIdsUnicos = Array.from(new Set(registrosValidados.map((r) => r.jornaleroId)));
+    const loteIdsUnicos = Array.from(new Set(registrosValidados.map((r) => r.loteId)));
+
+    // Validación Multi-Tenant de llaves foráneas
+    const [jornalerosValidos, lotesValidos] = await Promise.all([
+      prisma.jornalero.findMany({
+        where: {
+          id: { in: jornaleroIdsUnicos },
+          empresaId,
+        },
+        select: { id: true },
+      }),
+      prisma.lote.findMany({
+        where: {
+          id: { in: loteIdsUnicos },
+          fundo: { empresaId },
+        },
+        select: { id: true },
+      }),
+    ]);
+
+    const jornaleroIdsSet = new Set(jornalerosValidos.map((j) => j.id));
+    const jornalerosInvalidos = jornaleroIdsUnicos.filter((id) => !jornaleroIdsSet.has(id));
+    if (jornalerosInvalidos.length > 0) {
+      res.status(400).json({
+        error: `Uno o más jornaleros no existen o no pertenecen a la empresa: ${jornalerosInvalidos.join(', ')}`,
+        jornalerosInvalidos,
+      });
+      return;
+    }
+
+    const loteIdsSet = new Set(lotesValidos.map((l) => l.id));
+    const lotesInvalidos = loteIdsUnicos.filter((id) => !loteIdsSet.has(id));
+    if (lotesInvalidos.length > 0) {
+      res.status(400).json({
+        error: `Uno o más lotes no existen o no pertenecen a un fundo de la empresa: ${lotesInvalidos.join(', ')}`,
+        lotesInvalidos,
+      });
+      return;
+    }
+
     // Inserción masiva (Batch Insert)
     const resultado = await prisma.registroCosecha.createMany({
-      data: registros.map((registro: any) => ({
+      data: registrosValidados.map((registro) => ({
         id: registro.id, // El UUID generado en el campo por el celular
-        
+
         // ¡Seguridad! Tomamos la empresa y capataz del Token JWT validado, no de lo que envíe el cliente
-        empresaId: user.empresaId!, 
+        empresaId,
         capatazId: user.id,
 
         jornaleroId: registro.jornaleroId,
-        loteId: registro.sectorId || registro.loteId,
-        cuadrillaId: registro.cuadrillaId,
+        loteId: registro.loteId,
         cantidadJabas: registro.cantidadJabas,
-        fechaHoraLectura: new Date(registro.fechaHoraLectura),
-        syncStatus: 'SINCRONIZADO'
+        fechaHoraLectura: registro.fechaHoraLectura,
+        syncStatus: 'SINCRONIZADO',
       })),
       skipDuplicates: true, // Clave para offline: si el UUID ya existe, lo ignora y no crashea
     });
 
     res.status(200).json({
       status: 'success',
-      message: `Sincronización exitosa. ${resultado.count} registros nuevos guardados.`
+      count: resultado.count,
+      message: `Sincronización exitosa. ${resultado.count} registros nuevos guardados.`,
     });
   } catch (error) {
     console.error('Error en sincronización:', error);

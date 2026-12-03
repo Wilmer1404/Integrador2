@@ -1,8 +1,11 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:nfc_manager/nfc_manager.dart';
 import 'package:nfc_manager/nfc_manager_android.dart';
-import 'dart:io';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
 import 'login_screen.dart';
 
@@ -13,6 +16,20 @@ class Jornalero {
   final String apellidos;
   final String nfcUid;
   Jornalero(this.id, this.nombres, this.apellidos, this.nfcUid);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'nombres': nombres,
+    'apellidos': apellidos,
+    'nfcUid': nfcUid,
+  };
+
+  factory Jornalero.fromJson(Map<String, dynamic> json) => Jornalero(
+    json['id']?.toString() ?? '',
+    json['nombres']?.toString() ?? '',
+    json['apellidos']?.toString() ?? '',
+    json['nfcUid']?.toString() ?? '',
+  );
 }
 
 class Lote {
@@ -20,17 +37,55 @@ class Lote {
   final String nombre;
   final String fundoNombre;
   Lote(this.id, this.nombre, this.fundoNombre);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'nombre': nombre,
+    'fundoNombre': fundoNombre,
+  };
+
+  factory Lote.fromJson(Map<String, dynamic> json) => Lote(
+    json['id']?.toString() ?? '',
+    json['nombre']?.toString() ?? '',
+    json['fundoNombre']?.toString() ?? '',
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || (other is Lote && other.id == id);
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
 class Cuadrilla {
   final String id;
   final String nombre;
   Cuadrilla(this.id, this.nombre);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'nombre': nombre,
+  };
+
+  factory Cuadrilla.fromJson(Map<String, dynamic> json) => Cuadrilla(
+    json['id']?.toString() ?? '',
+    json['nombre']?.toString() ?? '',
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || (other is Cuadrilla && other.id == id);
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
 class MarcacionLocal {
   final String id;
   final String nfcUid;
+  final String? jornaleroId;
+  final String loteId;
   final String jornaleroNombre;
   final int cantidadJabas;
   final DateTime fechaHoraLectura;
@@ -39,11 +94,67 @@ class MarcacionLocal {
   MarcacionLocal({
     required this.id,
     required this.nfcUid,
+    required this.jornaleroId,
+    required this.loteId,
     required this.jornaleroNombre,
     required this.cantidadJabas,
     required this.fechaHoraLectura,
     required this.syncStatus,
   });
+
+  MarcacionLocal copyWith({
+    String? id,
+    String? nfcUid,
+    String? jornaleroId,
+    String? loteId,
+    String? jornaleroNombre,
+    int? cantidadJabas,
+    DateTime? fechaHoraLectura,
+    String? syncStatus,
+  }) {
+    return MarcacionLocal(
+      id: id ?? this.id,
+      nfcUid: nfcUid ?? this.nfcUid,
+      jornaleroId: jornaleroId ?? this.jornaleroId,
+      loteId: loteId ?? this.loteId,
+      jornaleroNombre: jornaleroNombre ?? this.jornaleroNombre,
+      cantidadJabas: cantidadJabas ?? this.cantidadJabas,
+      fechaHoraLectura: fechaHoraLectura ?? this.fechaHoraLectura,
+      syncStatus: syncStatus ?? this.syncStatus,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'nfcUid': nfcUid,
+    'jornaleroId': jornaleroId,
+    'loteId': loteId,
+    'jornaleroNombre': jornaleroNombre,
+    'cantidadJabas': cantidadJabas,
+    'fechaHoraLectura': fechaHoraLectura.toIso8601String(),
+    'syncStatus': syncStatus,
+  };
+
+  factory MarcacionLocal.fromJson(Map<String, dynamic> json) {
+    final parsedDate = DateTime.tryParse(json['fechaHoraLectura']?.toString() ?? '');
+    final rawCantidad = json['cantidadJabas'];
+    final cantidad = rawCantidad is int
+        ? rawCantidad
+        : int.tryParse(rawCantidad?.toString() ?? '') ?? 1;
+    final rawJornaleroId = json['jornaleroId']?.toString();
+    return MarcacionLocal(
+      id: json['id']?.toString() ?? '',
+      nfcUid: json['nfcUid']?.toString() ?? '',
+      jornaleroId: (rawJornaleroId != null && rawJornaleroId.isNotEmpty)
+          ? rawJornaleroId
+          : null,
+      loteId: json['loteId']?.toString() ?? '',
+      jornaleroNombre: json['jornaleroNombre']?.toString() ?? '',
+      cantidadJabas: cantidad > 0 ? cantidad : 1,
+      fechaHoraLectura: parsedDate ?? DateTime.now(),
+      syncStatus: json['syncStatus']?.toString() ?? 'PENDIENTE',
+    );
+  }
 }
 
 class NFCTerminalScreen extends StatefulWidget {
@@ -60,8 +171,15 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
   Lote? _selectedLote;
   Cuadrilla? _selectedCuadrilla;
 
+  // Claves de persistencia offline
+  static const String _offlineMarcacionesKey = 'cosechas_offline_v1';
+  static const String _cacheJornalerosKey = 'catalogo_jornaleros_v1';
+  static const String _cacheLotesKey = 'catalogo_lotes_v1';
+  static const String _cacheCuadrillasKey = 'catalogo_cuadrillas_v1';
+
   // Estado NFC y Escaneo
   bool _isScanning = false;
+  bool _isSyncing = false;
   String _scanStatus = 'idle'; // idle, success, error, notfound
   int _multiplicador = 1;
   String _tipoContenedor = 'jaba'; // jaba, clamshell, granel
@@ -75,13 +193,157 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
   List<Cuadrilla> _cuadrillas = [];
   List<Jornalero> _jornaleros = [];
 
-  int get _pendientes => _marcaciones.where((m) => m.syncStatus == 'PENDIENTE').length;
-  int get _totalJabas => _marcaciones.fold(0, (sum, m) => sum + m.cantidadJabas);
+  // Caché de cálculos — se actualiza sólo en setState para evitar
+  // recalcular en cada rebuild del árbol de widgets
+  int _pendientes = 0;
+  int _totalJabas = 0;
+  int _uniqueJornaleros = 0;
+
+  String _normalizeUid(String uid) =>
+      uid.trim().toUpperCase().replaceAll(RegExp(r'\s+'), '');
+
+  String _generateUuidV4() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40; // Versión 4
+    bytes[8] = (bytes[8] & 0x3f) | 0x80; // Variante RFC 4122
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-'
+        '${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-'
+        '${hex.substring(16, 20)}-'
+        '${hex.substring(20, 32)}';
+  }
+
+  void _updateCachedStats() {
+    _pendientes = _marcaciones
+        .where((m) =>
+            m.syncStatus == 'PENDIENTE' &&
+            m.jornaleroId != null &&
+            m.jornaleroId!.isNotEmpty &&
+            m.loteId.isNotEmpty)
+        .length;
+    _totalJabas = _marcaciones.fold(0, (sum, m) => sum + m.cantidadJabas);
+    _uniqueJornaleros = _marcaciones.map((m) => m.nfcUid).toSet().length;
+  }
   
   @override
   void initState() {
     super.initState();
+    _loadMarcacionesOffline();
     _downloadCatalogue();
+  }
+
+  Future<void> _loadMarcacionesOffline() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_offlineMarcacionesKey);
+      if (raw == null || raw.isEmpty) return;
+
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+
+      final loaded = decoded
+          .whereType<Map>()
+          .map((item) => MarcacionLocal.fromJson(Map<String, dynamic>.from(item)))
+          .where((m) => m.id.isNotEmpty)
+          .toList();
+
+      if (mounted) {
+        setState(() {
+          _marcaciones = loaded;
+          _updateCachedStats();
+        });
+      }
+    } catch (e) {
+      debugPrint('Error cargando marcaciones offline: $e');
+    }
+  }
+
+  Future<void> _saveMarcacionesOffline() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final encoded = jsonEncode(_marcaciones.map((m) => m.toJson()).toList());
+      await prefs.setString(_offlineMarcacionesKey, encoded);
+    } catch (e) {
+      debugPrint('Error guardando marcaciones offline: $e');
+    }
+  }
+
+  Future<void> _saveCatalogueCache(
+    List<Jornalero> jornaleros,
+    List<Lote> lotes,
+    List<Cuadrilla> cuadrillas,
+  ) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _cacheJornalerosKey,
+        jsonEncode(jornaleros.map((j) => j.toJson()).toList()),
+      );
+      await prefs.setString(
+        _cacheLotesKey,
+        jsonEncode(lotes.map((l) => l.toJson()).toList()),
+      );
+      await prefs.setString(
+        _cacheCuadrillasKey,
+        jsonEncode(cuadrillas.map((c) => c.toJson()).toList()),
+      );
+    } catch (e) {
+      debugPrint('Error guardando caché de catálogo: $e');
+    }
+  }
+
+  Future<bool> _loadCatalogueFromCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final rawJ = prefs.getString(_cacheJornalerosKey);
+      final rawL = prefs.getString(_cacheLotesKey);
+      final rawC = prefs.getString(_cacheCuadrillasKey);
+
+      if (rawJ == null && rawL == null && rawC == null) {
+        return false;
+      }
+
+      final cachedJornaleros = rawJ != null
+          ? (jsonDecode(rawJ) as List)
+              .whereType<Map>()
+              .map((j) => Jornalero.fromJson(Map<String, dynamic>.from(j)))
+              .toList()
+          : <Jornalero>[];
+
+      final cachedLotes = rawL != null
+          ? (jsonDecode(rawL) as List)
+              .whereType<Map>()
+              .map((l) => Lote.fromJson(Map<String, dynamic>.from(l)))
+              .toList()
+          : <Lote>[];
+
+      final cachedCuadrillas = rawC != null
+          ? (jsonDecode(rawC) as List)
+              .whereType<Map>()
+              .map((c) => Cuadrilla.fromJson(Map<String, dynamic>.from(c)))
+              .toList()
+          : <Cuadrilla>[];
+
+      if (cachedJornaleros.isEmpty && cachedLotes.isEmpty && cachedCuadrillas.isEmpty) {
+        return false;
+      }
+
+      if (mounted) {
+        setState(() {
+          _jornaleros = cachedJornaleros;
+          _lotes = cachedLotes;
+          _cuadrillas = cachedCuadrillas;
+          _catalogLoaded = true;
+          _updateCachedStats();
+        });
+      }
+      return true;
+    } catch (e) {
+      debugPrint('Error cargando catálogo desde caché: $e');
+      return false;
+    }
   }
 
   Future<void> _downloadCatalogue() async {
@@ -90,7 +352,7 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
       final fData = await ApiService.getFundos();
       final cData = await ApiService.getCuadrillas();
       
-      List<Lote> flatLotes = [];
+      final List<Lote> flatLotes = [];
       for (var f in fData) {
         if (f['lotes'] != null) {
           for (var l in f['lotes']) {
@@ -98,15 +360,46 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
           }
         }
       }
+
+      final parsedJornaleros = jData
+          .map((j) => Jornalero(
+                j['id']?.toString() ?? '',
+                j['nombres'] ?? '',
+                j['apellidos'] ?? '',
+                _normalizeUid(j['nfcUid']?.toString() ?? ''),
+              ))
+          .toList();
+      final parsedCuadrillas = cData
+          .map((c) => Cuadrilla(c['id']?.toString() ?? '', c['nombre'] ?? ''))
+          .toList();
+
+      await _saveCatalogueCache(parsedJornaleros, flatLotes, parsedCuadrillas);
       
-      setState(() {
-        _jornaleros = jData.map((j) => Jornalero(j['id']?.toString() ?? '', j['nombres'] ?? '', j['apellidos'] ?? '', j['nfcUid'] ?? '')).toList();
-        _lotes = flatLotes;
-        _cuadrillas = cData.map((c) => Cuadrilla(c['id']?.toString() ?? '', c['nombre'] ?? '')).toList();
-        _catalogLoaded = true;
-      });
+      if (mounted) {
+        setState(() {
+          _jornaleros = parsedJornaleros;
+          _lotes = flatLotes;
+          _cuadrillas = parsedCuadrillas;
+          _catalogLoaded = true;
+          _updateCachedStats();
+        });
+      }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error cargando catálogo: $e')));
+      final loadedFromCache = await _loadCatalogueFromCache();
+      if (mounted) {
+        if (loadedFromCache) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Modo offline: usando catálogo guardado en caché local.'),
+              backgroundColor: Colors.orange,
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error cargando catálogo: $e')),
+          );
+        }
+      }
     }
   }
 
@@ -126,17 +419,24 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
   }
 
   void _handleNfcRead(String uid) {
-    if (!mounted) return;
-    
-    final jornalero = _jornaleros.where((j) => j.nfcUid.toUpperCase() == uid.toUpperCase()).firstOrNull;
+    if (!mounted || _selectedLote == null) return;
+
+    final normalizedUid = _normalizeUid(uid);
+    final jornalero = _jornaleros
+        .where((j) => _normalizeUid(j.nfcUid) == normalizedUid)
+        .firstOrNull;
     
     final nuevaMarcacion = MarcacionLocal(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      nfcUid: uid,
-      jornaleroNombre: jornalero != null ? '${jornalero.nombres} ${jornalero.apellidos}' : 'UID: $uid',
+      id: _generateUuidV4(),
+      nfcUid: normalizedUid,
+      jornaleroId: jornalero?.id,
+      loteId: _selectedLote!.id,
+      jornaleroNombre: jornalero != null
+          ? '${jornalero.nombres} ${jornalero.apellidos}'
+          : 'UID: $normalizedUid',
       cantidadJabas: _multiplicador,
       fechaHoraLectura: DateTime.now(),
-      syncStatus: 'PENDIENTE',
+      syncStatus: jornalero != null ? 'PENDIENTE' : 'NO_REGISTRADO',
     );
 
     setState(() {
@@ -147,12 +447,15 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
           'jornalero': jornalero,
           'jabas': _multiplicador,
           'hora': TimeOfDay.now().format(context),
-          'uid': uid,
+          'uid': normalizedUid,
         };
       } else {
         _scanStatus = 'notfound';
       }
+      _updateCachedStats();
     });
+
+    _saveMarcacionesOffline();
 
     Future.delayed(const Duration(seconds: 3), () {
       if (mounted) setState(() => _scanStatus = 'idle');
@@ -190,14 +493,14 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
             identifier = androidTag.id;
           }
         } catch (e) {
-          print('Error leyendo NFC: $e');
+          debugPrint('Error leyendo NFC: $e');
         }
 
         if (identifier != null) {
           String uid = identifier.map((e) => e.toRadixString(16).padLeft(2, '0').toUpperCase()).join(':');
           _handleNfcRead(uid);
         } else {
-          setState(() => _scanStatus = 'error');
+          if (mounted) setState(() => _scanStatus = 'error');
           Future.delayed(const Duration(seconds: 3), () {
             if (mounted) setState(() => _scanStatus = 'idle');
           });
@@ -210,7 +513,7 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
     setState(() => _isScanning = true);
     Future.delayed(const Duration(milliseconds: 800), () {
       _handleNfcRead(_jornaleros.isNotEmpty ? _jornaleros.first.nfcUid : '00:00:00:00');
-      setState(() => _isScanning = false);
+      if (mounted) setState(() => _isScanning = false);
     });
   }
 
@@ -224,38 +527,71 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
     });
   }
 
-  void _syncPendientes() async {
-    if (_pendientes == 0) return;
-    
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sincronizando con servidor...')));
+  Future<void> _syncPendientes() async {
+    if (_isSyncing) return;
+
+    final pendientesList = _marcaciones
+        .where((m) =>
+            m.syncStatus == 'PENDIENTE' &&
+            m.jornaleroId != null &&
+            m.jornaleroId!.isNotEmpty &&
+            m.loteId.isNotEmpty)
+        .toList();
+
+    if (pendientesList.isEmpty) return;
+
+    setState(() => _isSyncing = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Sincronizando con servidor...')),
+    );
+
     try {
-      final pendientesList = _marcaciones.where((m) => m.syncStatus == 'PENDIENTE').toList();
-      final payload = pendientesList.map((m) => {
-        'id': m.id,
-        'nfcUid': m.nfcUid,
-        'jornaleroId': _jornaleros.where((j) => j.nfcUid == m.nfcUid).firstOrNull?.id,
-        'jornaleroNombre': m.jornaleroNombre,
-        'loteId': _selectedLote?.id,
-        'cuadrillaId': _selectedCuadrilla?.id,
-        'cantidadJabas': m.cantidadJabas,
-        'fechaHoraLectura': m.fechaHoraLectura.toIso8601String(),
-        'syncStatus': 'PENDIENTE'
-      }).toList();
+      final syncedIds = pendientesList.map((m) => m.id).toSet();
+      final payload = pendientesList
+          .map((m) => {
+                'id': m.id,
+                'jornaleroId': m.jornaleroId,
+                'loteId': m.loteId,
+                'cantidadJabas': m.cantidadJabas,
+                'fechaHoraLectura': m.fechaHoraLectura.toIso8601String(),
+              })
+          .toList();
 
       await ApiService.syncCosecha(payload);
-      
+
+      final updatedMarcaciones = _marcaciones.map((m) {
+        if (syncedIds.contains(m.id)) {
+          return m.copyWith(syncStatus: 'SINCRONIZADO');
+        }
+        return m;
+      }).toList();
+
+      _marcaciones = updatedMarcaciones;
+      await _saveMarcacionesOffline();
+
       if (mounted) {
         setState(() {
-          _marcaciones = _marcaciones.map((m) => MarcacionLocal(
-            id: m.id, nfcUid: m.nfcUid, jornaleroNombre: m.jornaleroNombre,
-            cantidadJabas: m.cantidadJabas, fechaHoraLectura: m.fechaHoraLectura, syncStatus: 'SINCRONIZADO'
-          )).toList();
+          _updateCachedStats();
         });
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('¡Sincronización Exitosa!'), backgroundColor: Colors.green));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('¡Sincronización Exitosa!'),
+            backgroundColor: Colors.green,
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al sincronizar: $e'), backgroundColor: Colors.red));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al sincronizar: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSyncing = false);
       }
     }
   }
@@ -785,7 +1121,7 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
                       child: Column(
                         children: [
-                          Text('${_marcaciones.map((m) => m.nfcUid).toSet().length}', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.blue.shade600)),
+                          Text('$_uniqueJornaleros', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.blue.shade600)),
                           Text('JORNALEROS', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey.shade500)),
                         ],
                       ),
@@ -855,12 +1191,28 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                             decoration: BoxDecoration(
-                              color: m.syncStatus == 'SINCRONIZADO' ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7),
+                              color: m.syncStatus == 'SINCRONIZADO'
+                                  ? const Color(0xFFD1FAE5)
+                                  : m.syncStatus == 'NO_REGISTRADO'
+                                      ? const Color(0xFFFEE2E2)
+                                      : const Color(0xFFFEF3C7),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
-                              m.syncStatus == 'SINCRONIZADO' ? '✓ Sync' : '⏳ PEND.',
-                              style: GoogleFonts.inter(fontSize: 8, fontWeight: FontWeight.bold, color: m.syncStatus == 'SINCRONIZADO' ? const Color(0xFF047857) : const Color(0xFFD97706)),
+                              m.syncStatus == 'SINCRONIZADO'
+                                  ? '✓ Sync'
+                                  : m.syncStatus == 'NO_REGISTRADO'
+                                      ? '✕ NO REG.'
+                                      : '⏳ PEND.',
+                              style: GoogleFonts.inter(
+                                fontSize: 8,
+                                fontWeight: FontWeight.bold,
+                                color: m.syncStatus == 'SINCRONIZADO'
+                                    ? const Color(0xFF047857)
+                                    : m.syncStatus == 'NO_REGISTRADO'
+                                        ? const Color(0xFFB91C1C)
+                                        : const Color(0xFFD97706),
+                              ),
                             ),
                           )
                         ],
@@ -874,9 +1226,23 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0).copyWith(bottom: 32),
               child: ElevatedButton.icon(
-                icon: const Icon(Icons.cloud_upload, color: Colors.white, size: 20),
-                label: Text('Sincronizar Lote Local ($_pendientes)', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white)),
-                onPressed: _pendientes > 0 ? _syncPendientes : null,
+                icon: _isSyncing
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.cloud_upload, color: Colors.white, size: 20),
+                label: Text(
+                  _isSyncing
+                      ? 'Sincronizando...'
+                      : 'Sincronizar Lote Local ($_pendientes)',
+                  style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+                ),
+                onPressed: (_pendientes > 0 && !_isSyncing) ? _syncPendientes : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF10B981),
                   disabledBackgroundColor: Colors.grey.shade300,
@@ -934,14 +1300,16 @@ class _NFCTerminalScreenState extends State<NFCTerminalScreen> {
     );
   }
 
+  // ThemeData estático — se crea sólo una vez, no en cada build()
+  static final _lightTheme = ThemeData.light().copyWith(
+    primaryColor: const Color(0xFF10B981),
+    scaffoldBackgroundColor: const Color(0xFFF9FAFB),
+  );
+
   @override
   Widget build(BuildContext context) {
-    // Para forzar la apariencia "Light" independientemente del main.dart
     return Theme(
-      data: ThemeData.light().copyWith(
-        primaryColor: const Color(0xFF10B981),
-        scaffoldBackgroundColor: const Color(0xFFF9FAFB),
-      ),
+      data: _lightTheme,
       child: _sessionStarted ? _buildTerminalScreen() : _buildSetupScreen(),
     );
   }

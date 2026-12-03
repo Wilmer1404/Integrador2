@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,6 +14,21 @@ class ApiService {
       'Content-Type': 'application/json',
       if (token != null) 'Authorization': 'Bearer $token',
     };
+  }
+
+  static String _extractErrorMessage(http.Response res, String fallback) {
+    try {
+      final decoded = jsonDecode(res.body);
+      if (decoded is Map<String, dynamic>) {
+        final error = decoded['error'];
+        if (error is String && error.trim().isNotEmpty) {
+          return error;
+        }
+      }
+    } catch (_) {
+      // El cuerpo de la respuesta no es JSON válido (ej. 502/503 de Render)
+    }
+    return '$fallback (HTTP ${res.statusCode})';
   }
 
   // Auth
@@ -30,12 +47,13 @@ class ApiService {
       }
       return data;
     }
-    throw Exception('Error en login: ${res.body}');
+    throw Exception(_extractErrorMessage(res, 'Error en login'));
   }
 
   static Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('jwt_token');
+    await prefs.remove('user_rol');
   }
 
   // Dashboard
@@ -45,7 +63,7 @@ class ApiService {
       final json = jsonDecode(res.body);
       return (json is Map<String, dynamic>) ? json : (json['data'] ?? json);
     }
-    throw Exception('Error cargando estadísticas');
+    throw Exception(_extractErrorMessage(res, 'Error cargando estadísticas'));
   }
 
   // Usuarios (Capataces)
@@ -55,25 +73,25 @@ class ApiService {
       final json = jsonDecode(res.body);
       return (json is List) ? json : (json['data'] ?? []);
     }
-    throw Exception('Error cargando usuarios');
+    throw Exception(_extractErrorMessage(res, 'Error cargando usuarios'));
   }
 
   static Future<dynamic> createUsuario(Map<String, dynamic> data) async {
     final res = await http.post(Uri.parse('$baseUrl/auth/register'), headers: await _getHeaders(), body: jsonEncode(data));
     if (res.statusCode == 200 || res.statusCode == 201) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al crear usuario');
+    throw Exception(_extractErrorMessage(res, 'Error al crear usuario'));
   }
 
   static Future<dynamic> updateUsuario(String id, Map<String, dynamic> data) async {
     final res = await http.put(Uri.parse('$baseUrl/usuarios/$id'), headers: await _getHeaders(), body: jsonEncode(data));
     if (res.statusCode == 200) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al actualizar usuario');
+    throw Exception(_extractErrorMessage(res, 'Error al actualizar usuario'));
   }
 
   static Future<dynamic> deleteUsuario(String id) async {
     final res = await http.delete(Uri.parse('$baseUrl/usuarios/$id'), headers: await _getHeaders());
     if (res.statusCode == 200) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al eliminar usuario');
+    throw Exception(_extractErrorMessage(res, 'Error al eliminar usuario'));
   }
 
   // Fundos
@@ -83,44 +101,44 @@ class ApiService {
       final json = jsonDecode(res.body);
       return (json is List) ? json : (json['data'] ?? []);
     }
-    throw Exception('Error cargando fundos');
+    throw Exception(_extractErrorMessage(res, 'Error cargando fundos'));
   }
 
   static Future<dynamic> createFundo(Map<String, dynamic> data) async {
     final res = await http.post(Uri.parse('$baseUrl/fundos'), headers: await _getHeaders(), body: jsonEncode(data));
     if (res.statusCode == 200 || res.statusCode == 201) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al crear fundo');
+    throw Exception(_extractErrorMessage(res, 'Error al crear fundo'));
   }
 
   static Future<dynamic> updateFundo(String id, Map<String, dynamic> data) async {
     final res = await http.put(Uri.parse('$baseUrl/fundos/$id'), headers: await _getHeaders(), body: jsonEncode(data));
     if (res.statusCode == 200) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al actualizar fundo');
+    throw Exception(_extractErrorMessage(res, 'Error al actualizar fundo'));
   }
 
   static Future<dynamic> deleteFundo(String id) async {
     final res = await http.delete(Uri.parse('$baseUrl/fundos/$id'), headers: await _getHeaders());
     if (res.statusCode == 200) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al eliminar fundo');
+    throw Exception(_extractErrorMessage(res, 'Error al eliminar fundo'));
   }
 
   // Lotes
   static Future<dynamic> createLote(String fundoId, Map<String, dynamic> data) async {
     final res = await http.post(Uri.parse('$baseUrl/fundos/$fundoId/lotes'), headers: await _getHeaders(), body: jsonEncode(data));
     if (res.statusCode == 200 || res.statusCode == 201) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al crear lote');
+    throw Exception(_extractErrorMessage(res, 'Error al crear lote'));
   }
 
   static Future<dynamic> updateLote(String fundoId, String loteId, Map<String, dynamic> data) async {
     final res = await http.put(Uri.parse('$baseUrl/fundos/$fundoId/lotes/$loteId'), headers: await _getHeaders(), body: jsonEncode(data));
     if (res.statusCode == 200) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al actualizar lote');
+    throw Exception(_extractErrorMessage(res, 'Error al actualizar lote'));
   }
 
   static Future<dynamic> deleteLote(String fundoId, String loteId) async {
     final res = await http.delete(Uri.parse('$baseUrl/fundos/$fundoId/lotes/$loteId'), headers: await _getHeaders());
     if (res.statusCode == 200) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al eliminar lote');
+    throw Exception(_extractErrorMessage(res, 'Error al eliminar lote'));
   }
 
   // Cuadrillas
@@ -130,25 +148,25 @@ class ApiService {
       final json = jsonDecode(res.body);
       return (json is List) ? json : (json['data'] ?? []);
     }
-    throw Exception('Error cargando cuadrillas');
+    throw Exception(_extractErrorMessage(res, 'Error cargando cuadrillas'));
   }
 
   static Future<dynamic> createCuadrilla(Map<String, dynamic> data) async {
     final res = await http.post(Uri.parse('$baseUrl/cuadrillas'), headers: await _getHeaders(), body: jsonEncode(data));
     if (res.statusCode == 200 || res.statusCode == 201) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al crear cuadrilla');
+    throw Exception(_extractErrorMessage(res, 'Error al crear cuadrilla'));
   }
 
   static Future<dynamic> updateCuadrilla(String id, Map<String, dynamic> data) async {
     final res = await http.put(Uri.parse('$baseUrl/cuadrillas/$id'), headers: await _getHeaders(), body: jsonEncode(data));
     if (res.statusCode == 200) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al actualizar cuadrilla');
+    throw Exception(_extractErrorMessage(res, 'Error al actualizar cuadrilla'));
   }
 
   static Future<dynamic> deleteCuadrilla(String id) async {
     final res = await http.delete(Uri.parse('$baseUrl/cuadrillas/$id'), headers: await _getHeaders());
     if (res.statusCode == 200) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al eliminar cuadrilla');
+    throw Exception(_extractErrorMessage(res, 'Error al eliminar cuadrilla'));
   }
 
   static Future<List<dynamic>> getCapatacesDisponibles() async {
@@ -157,7 +175,7 @@ class ApiService {
       final json = jsonDecode(res.body);
       return (json is List) ? json : (json['data'] ?? []);
     }
-    throw Exception('Error al obtener capataces');
+    throw Exception(_extractErrorMessage(res, 'Error al obtener capataces'));
   }
 
   // Jornaleros
@@ -167,35 +185,47 @@ class ApiService {
       final json = jsonDecode(res.body);
       return (json is List) ? json : (json['data'] ?? []);
     }
-    throw Exception('Error cargando jornaleros');
+    throw Exception(_extractErrorMessage(res, 'Error cargando jornaleros'));
   }
 
   static Future<dynamic> createJornalero(Map<String, dynamic> data) async {
     final res = await http.post(Uri.parse('$baseUrl/jornaleros'), headers: await _getHeaders(), body: jsonEncode(data));
     if (res.statusCode == 200 || res.statusCode == 201) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al crear jornalero');
+    throw Exception(_extractErrorMessage(res, 'Error al crear jornalero'));
   }
 
   static Future<dynamic> updateJornalero(String id, Map<String, dynamic> data) async {
     final res = await http.put(Uri.parse('$baseUrl/jornaleros/$id'), headers: await _getHeaders(), body: jsonEncode(data));
     if (res.statusCode == 200) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al actualizar jornalero');
+    throw Exception(_extractErrorMessage(res, 'Error al actualizar jornalero'));
   }
 
   static Future<dynamic> deleteJornalero(String id) async {
     final res = await http.delete(Uri.parse('$baseUrl/jornaleros/$id'), headers: await _getHeaders());
     if (res.statusCode == 200) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al eliminar jornalero');
+    throw Exception(_extractErrorMessage(res, 'Error al eliminar jornalero'));
   }
 
   // Sincronización
   static Future<dynamic> syncCosecha(List<Map<String, dynamic>> registros) async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/cosecha/sync'),
-      headers: await _getHeaders(),
-      body: jsonEncode({'registros': registros}),
-    );
-    if (res.statusCode == 200) return jsonDecode(res.body);
-    throw Exception(jsonDecode(res.body)['error'] ?? 'Error al sincronizar');
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$baseUrl/cosecha/sync'),
+            headers: await _getHeaders(),
+            body: jsonEncode({'registros': registros}),
+          )
+          .timeout(const Duration(seconds: 25));
+      if (res.statusCode == 200) return jsonDecode(res.body);
+      throw Exception(_extractErrorMessage(res, 'Error al sincronizar'));
+    } on TimeoutException {
+      throw Exception(
+        'Tiempo de espera agotado al conectar con el servidor. Intenta nuevamente en unos segundos.',
+      );
+    } on SocketException {
+      throw Exception(
+        'Sin conexión a internet. Los registros permanecen guardados localmente.',
+      );
+    }
   }
 }

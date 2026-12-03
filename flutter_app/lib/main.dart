@@ -6,6 +6,9 @@ import 'screens/admin/admin_layout_screen.dart';
 import 'screens/nfc_terminal_screen.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Deshabilitar descarga HTTP de fuentes en runtime para ahorrar RAM y red
+  GoogleFonts.config.allowRuntimeFetching = false;
   runApp(const AgroMonitorApp());
 }
 
