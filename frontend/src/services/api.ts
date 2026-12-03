@@ -1,6 +1,4 @@
-// Configuración base de la API
-const rawUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').trim().replace(/\/+$/, '');
-const API_URL = rawUrl.endsWith('/api') ? rawUrl : `${rawUrl}/api`;
+import { apiFetch } from './http';
 
 const getHeaders = (token?: string | null) => {
   const authToken = token || localStorage.getItem('token');
@@ -16,7 +14,7 @@ const getHeaders = (token?: string | null) => {
 export const api = {
   // Autenticación y Registro
   async registerCompany(data: any) {
-    const res = await fetch(`${API_URL}/auth/register-company`, {
+    const res = await apiFetch(`/auth/register-company`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -26,7 +24,7 @@ export const api = {
   },
 
   async createUsuario(data: any) {
-    const res = await fetch(`${API_URL}/auth/register`, {
+    const res = await apiFetch(`/auth/register`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -36,7 +34,7 @@ export const api = {
   },
 
   async getUsuarios() {
-    const res = await fetch(`${API_URL}/usuarios`, {
+    const res = await apiFetch(`/usuarios`, {
       headers: getHeaders(),
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Error al obtener usuarios');
@@ -44,7 +42,7 @@ export const api = {
   },
 
   async updateUsuario(id: string, data: any) {
-    const res = await fetch(`${API_URL}/usuarios/${id}`, {
+    const res = await apiFetch(`/usuarios/${id}`, {
       method: 'PUT',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -54,7 +52,7 @@ export const api = {
   },
 
   async deleteUsuario(id: string) {
-    const res = await fetch(`${API_URL}/usuarios/${id}`, {
+    const res = await apiFetch(`/usuarios/${id}`, {
       method: 'DELETE',
       headers: getHeaders(),
     });
@@ -64,7 +62,7 @@ export const api = {
 
   // Fundos y Lotes
   async getFundos() {
-    const res = await fetch(`${API_URL}/fundos`, {
+    const res = await apiFetch(`/fundos`, {
       headers: getHeaders(),
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Error al obtener fundos');
@@ -72,7 +70,7 @@ export const api = {
   },
 
   async createFundo(data: { nombre: string; activo?: boolean }) {
-    const res = await fetch(`${API_URL}/fundos`, {
+    const res = await apiFetch(`/fundos`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -82,7 +80,7 @@ export const api = {
   },
 
   async updateFundo(id: string, data: { nombre?: string; activo?: boolean }) {
-    const res = await fetch(`${API_URL}/fundos/${id}`, {
+    const res = await apiFetch(`/fundos/${id}`, {
       method: 'PUT',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -92,7 +90,7 @@ export const api = {
   },
 
   async deleteFundo(id: string) {
-    const res = await fetch(`${API_URL}/fundos/${id}`, {
+    const res = await apiFetch(`/fundos/${id}`, {
       method: 'DELETE',
       headers: getHeaders(),
     });
@@ -102,7 +100,7 @@ export const api = {
 
   // Lotes (anidados bajo fundo)
   async createLote(fundoId: string, data: { nombre: string; hectareas?: number | null; activo?: boolean }) {
-    const res = await fetch(`${API_URL}/fundos/${fundoId}/lotes`, {
+    const res = await apiFetch(`/fundos/${fundoId}/lotes`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -112,7 +110,7 @@ export const api = {
   },
 
   async updateLote(fundoId: string, loteId: string, data: { nombre?: string; hectareas?: number | null; activo?: boolean }) {
-    const res = await fetch(`${API_URL}/fundos/${fundoId}/lotes/${loteId}`, {
+    const res = await apiFetch(`/fundos/${fundoId}/lotes/${loteId}`, {
       method: 'PUT',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -122,7 +120,7 @@ export const api = {
   },
 
   async deleteLote(fundoId: string, loteId: string) {
-    const res = await fetch(`${API_URL}/fundos/${fundoId}/lotes/${loteId}`, {
+    const res = await apiFetch(`/fundos/${fundoId}/lotes/${loteId}`, {
       method: 'DELETE',
       headers: getHeaders(),
     });
@@ -135,7 +133,7 @@ export const api = {
     const query = new URLSearchParams();
     if (params?.activo !== undefined) query.append('activo', String(params.activo));
     if (params?.search) query.append('search', params.search);
-    const res = await fetch(`${API_URL}/cuadrillas?${query.toString()}`, {
+    const res = await apiFetch(`/cuadrillas?${query.toString()}`, {
       headers: getHeaders(),
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Error al obtener cuadrillas');
@@ -143,7 +141,7 @@ export const api = {
   },
 
   async getCapatacesDisponibles() {
-    const res = await fetch(`${API_URL}/cuadrillas/capataces`, {
+    const res = await apiFetch(`/cuadrillas/capataces`, {
       headers: getHeaders(),
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Error al obtener lista de capataces');
@@ -151,7 +149,7 @@ export const api = {
   },
 
   async createCuadrilla(data: { nombre: string; capatazId: string; activo?: boolean }) {
-    const res = await fetch(`${API_URL}/cuadrillas`, {
+    const res = await apiFetch(`/cuadrillas`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -161,7 +159,7 @@ export const api = {
   },
 
   async updateCuadrilla(id: string, data: { nombre?: string; capatazId?: string; activo?: boolean }) {
-    const res = await fetch(`${API_URL}/cuadrillas/${id}`, {
+    const res = await apiFetch(`/cuadrillas/${id}`, {
       method: 'PUT',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -171,7 +169,7 @@ export const api = {
   },
 
   async deleteCuadrilla(id: string) {
-    const res = await fetch(`${API_URL}/cuadrillas/${id}`, {
+    const res = await apiFetch(`/cuadrillas/${id}`, {
       method: 'DELETE',
       headers: getHeaders(),
     });
@@ -185,7 +183,7 @@ export const api = {
     if (params?.activo !== undefined) query.append('activo', String(params.activo));
     if (params?.cuadrillaId) query.append('cuadrillaId', params.cuadrillaId);
     if (params?.search) query.append('search', params.search);
-    const res = await fetch(`${API_URL}/jornaleros?${query.toString()}`, {
+    const res = await apiFetch(`/jornaleros?${query.toString()}`, {
       headers: getHeaders(),
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Error al obtener jornaleros');
@@ -200,7 +198,7 @@ export const api = {
     cuadrillaId?: string | null;
     activo?: boolean;
   }) {
-    const res = await fetch(`${API_URL}/jornaleros`, {
+    const res = await apiFetch(`/jornaleros`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -220,7 +218,7 @@ export const api = {
       activo?: boolean;
     }
   ) {
-    const res = await fetch(`${API_URL}/jornaleros/${id}`, {
+    const res = await apiFetch(`/jornaleros/${id}`, {
       method: 'PUT',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -230,7 +228,7 @@ export const api = {
   },
 
   async deleteJornalero(id: string) {
-    const res = await fetch(`${API_URL}/jornaleros/${id}`, {
+    const res = await apiFetch(`/jornaleros/${id}`, {
       method: 'DELETE',
       headers: getHeaders(),
     });
@@ -240,7 +238,7 @@ export const api = {
 
   // Cosecha y Dashboard Gerencial
   async getDashboardData() {
-    const res = await fetch(`${API_URL}/cosecha/dashboard`, {
+    const res = await apiFetch(`/cosecha/dashboard`, {
       headers: getHeaders(),
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Error al obtener estadísticas del dashboard');
@@ -248,7 +246,7 @@ export const api = {
   },
 
   async sembrarDemoData() {
-    const res = await fetch(`${API_URL}/cosecha/sembrar-demo`, {
+    const res = await apiFetch(`/cosecha/sembrar-demo`, {
       method: 'POST',
       headers: getHeaders(),
     });
@@ -266,7 +264,7 @@ export const api = {
     cantidadJabas: number;
     fechaHoraLectura: string;
   }>) {
-    const res = await fetch(`${API_URL}/cosecha/sync`, {
+    const res = await apiFetch(`/cosecha/sync`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify({ registros }),
@@ -282,7 +280,7 @@ export const api = {
     if (params?.prioridad) query.set('prioridad', params.prioridad);
     if (params?.nivel) query.set('nivel', params.nivel);
     const qs = query.toString();
-    const res = await fetch(`${API_URL}/incidentes${qs ? `?${qs}` : ''}`, {
+    const res = await apiFetch(`/incidentes${qs ? `?${qs}` : ''}`, {
       headers: getHeaders(),
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Error al obtener incidentes');
@@ -296,7 +294,7 @@ export const api = {
     impacto: 'CRITICO' | 'ALTO' | 'MEDIO' | 'BAJO';
     urgencia: 'INMEDIATA' | 'ALTA' | 'MEDIA' | 'BAJA';
   }) {
-    const res = await fetch(`${API_URL}/incidentes`, {
+    const res = await apiFetch(`/incidentes`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -306,7 +304,7 @@ export const api = {
   },
 
   async reconocerIncidente(id: string) {
-    const res = await fetch(`${API_URL}/incidentes/${id}/reconocer`, {
+    const res = await apiFetch(`/incidentes/${id}/reconocer`, {
       method: 'PATCH',
       headers: getHeaders(),
     });
@@ -315,7 +313,7 @@ export const api = {
   },
 
   async escalarIncidente(id: string, data: { nivel?: 'N1' | 'N2' | 'N3'; motivo?: string }) {
-    const res = await fetch(`${API_URL}/incidentes/${id}/escalar`, {
+    const res = await apiFetch(`/incidentes/${id}/escalar`, {
       method: 'PATCH',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -325,7 +323,7 @@ export const api = {
   },
 
   async resolverIncidente(id: string, notasResolucion: string) {
-    const res = await fetch(`${API_URL}/incidentes/${id}/resolver`, {
+    const res = await apiFetch(`/incidentes/${id}/resolver`, {
       method: 'PATCH',
       headers: getHeaders(),
       body: JSON.stringify({ notasResolucion }),
@@ -335,7 +333,7 @@ export const api = {
   },
 
   async cerrarIncidente(id: string) {
-    const res = await fetch(`${API_URL}/incidentes/${id}/cerrar`, {
+    const res = await apiFetch(`/incidentes/${id}/cerrar`, {
       method: 'PATCH',
       headers: getHeaders(),
     });
@@ -344,7 +342,7 @@ export const api = {
   },
 
   async deleteIncidente(id: string) {
-    const res = await fetch(`${API_URL}/incidentes/${id}`, {
+    const res = await apiFetch(`/incidentes/${id}`, {
       method: 'DELETE',
       headers: getHeaders(),
     });
@@ -353,7 +351,7 @@ export const api = {
   },
 
   async sembrarIncidentesDemo() {
-    const res = await fetch(`${API_URL}/incidentes/sembrar-demo`, {
+    const res = await apiFetch(`/incidentes/sembrar-demo`, {
       method: 'POST',
       headers: getHeaders(),
     });
@@ -364,7 +362,7 @@ export const api = {
   // Punto 2: Monitoreo y Gestión de Eventos
   async getMonitoreo(tipo?: string) {
     const qs = tipo ? `?tipo=${encodeURIComponent(tipo)}` : '';
-    const res = await fetch(`${API_URL}/monitoreo${qs}`, {
+    const res = await apiFetch(`/monitoreo${qs}`, {
       headers: getHeaders(),
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Error al obtener monitoreo');
@@ -372,7 +370,7 @@ export const api = {
   },
 
   async ejecutarHealthCheck() {
-    const res = await fetch(`${API_URL}/monitoreo/health-check`, {
+    const res = await apiFetch(`/monitoreo/health-check`, {
       method: 'POST',
       headers: getHeaders(),
     });
@@ -386,7 +384,7 @@ export const api = {
     codigoEvento?: string;
     mensaje: string;
   }) {
-    const res = await fetch(`${API_URL}/monitoreo/eventos`, {
+    const res = await apiFetch(`/monitoreo/eventos`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -396,7 +394,7 @@ export const api = {
   },
 
   async escalarEventoAIncidente(eventoId: string) {
-    const res = await fetch(`${API_URL}/monitoreo/eventos/${eventoId}/escalar-incidente`, {
+    const res = await apiFetch(`/monitoreo/eventos/${eventoId}/escalar-incidente`, {
       method: 'POST',
       headers: getHeaders(),
     });
@@ -405,7 +403,7 @@ export const api = {
   },
 
   async sembrarEventosDemo() {
-    const res = await fetch(`${API_URL}/monitoreo/sembrar-demo`, {
+    const res = await apiFetch(`/monitoreo/sembrar-demo`, {
       method: 'POST',
       headers: getHeaders(),
     });
@@ -415,7 +413,7 @@ export const api = {
 
   // Punto 4: Gestión de Continuidad del Servicio (BCM / DRP)
   async getContinuidad() {
-    const res = await fetch(`${API_URL}/continuidad`, {
+    const res = await apiFetch(`/continuidad`, {
       headers: getHeaders(),
     });
     if (!res.ok) throw new Error((await res.json()).error || 'Error al obtener datos de continuidad');
@@ -423,7 +421,7 @@ export const api = {
   },
 
   async ejecutarRespaldoBd() {
-    const res = await fetch(`${API_URL}/continuidad/respaldo`, {
+    const res = await apiFetch(`/continuidad/respaldo`, {
       method: 'POST',
       headers: getHeaders(),
     });
@@ -439,7 +437,7 @@ export const api = {
     rtoMin: number;
     detalle: string;
   }) {
-    const res = await fetch(`${API_URL}/continuidad/simulacro`, {
+    const res = await apiFetch(`/continuidad/simulacro`, {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify(data),
@@ -449,7 +447,7 @@ export const api = {
   },
 
   async sembrarContinuidadDemo() {
-    const res = await fetch(`${API_URL}/continuidad/sembrar-demo`, {
+    const res = await apiFetch(`/continuidad/sembrar-demo`, {
       method: 'POST',
       headers: getHeaders(),
     });

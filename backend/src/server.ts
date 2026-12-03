@@ -235,7 +235,11 @@ app.post('/api/cosecha/sync', protect as any, async (req: AuthRequest, res: Resp
   }
 });
 
-// Levantar el servidor
-app.listen(PORT, () => {
-  console.log(`🚀 Servidor ejecutándose en http://localhost:${PORT}`);
-});
+// Levantar el servidor en entornos tradicionales (Render / Local); en Vercel se exporta como serverless
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`🚀 Servidor ejecutándose en http://localhost:${PORT}`);
+  });
+}
+
+export default app;

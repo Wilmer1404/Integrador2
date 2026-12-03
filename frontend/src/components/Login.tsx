@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { apiFetch } from '../services/http';
 import { Leaf, Lock, User, AlertCircle, Loader2, ArrowLeft } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -17,10 +18,7 @@ const Login: React.FC = () => {
     setIsLoading(true);
 
     try {
-      // Normalizar la URL de la API asegurando que termine en /api
-      const rawUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').trim().replace(/\/+$/, '');
-      const API_URL = rawUrl.endsWith('/api') ? rawUrl : `${rawUrl}/api`;
-      const response = await fetch(`${API_URL}/auth/login`, {
+      const response = await apiFetch('/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identificador, password }),

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import localforage from 'localforage';
 import { useAuth } from '../../context/AuthContext';
+import { apiFetch } from '../../services/http';
 import {
   Wifi, WifiOff, RefreshCw, MapPin, Users, User, CheckCircle,
   AlertCircle, ChevronDown, Scan, Database, CloudUpload,
@@ -22,8 +23,6 @@ interface UltimaLectura { jornalero: Jornalero; jabas: number; hora: string; uid
 
 // ── Offline store ──────────────────────────────────────────────────────────────
 const store = localforage.createInstance({ name: 'agronfc', storeName: 'capataz_terminal' });
-const rawUrl = (import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api').trim().replace(/\/+$/, '');
-const API_URL = rawUrl.endsWith('/api') ? rawUrl : `${rawUrl}/api`;
 
 // Tipo de contenedor seleccionado
 type TipoContenedor = 'jaba' | 'clamshell' | 'granel';
@@ -79,9 +78,9 @@ export default function TerminalNFC() {
     const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
     try {
       const [jRes, fRes, cRes] = await Promise.all([
-        fetch(`${API_URL}/jornaleros`, { headers }),
-        fetch(`${API_URL}/fundos`,     { headers }),
-        fetch(`${API_URL}/cuadrillas`, { headers }),
+        apiFetch('/jornaleros', { headers }),
+        apiFetch('/fundos',     { headers }),
+        apiFetch('/cuadrillas', { headers }),
       ]);
       if (!jRes.ok || !fRes.ok || !cRes.ok) throw new Error();
       const [jData, fData, cData] = await Promise.all([jRes.json(), fRes.json(), cRes.json()]);
@@ -184,7 +183,7 @@ export default function TerminalNFC() {
     if (!pending.length || isSyncing) return;
     setIsSyncing(true);
     try {
-      const res = await fetch(`${API_URL}/cosecha/sync`, {
+      const res = await apiFetch('/cosecha/sync', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ registros: pending }),
