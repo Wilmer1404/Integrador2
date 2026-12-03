@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../services/api';
+import { SimuladorCargaPanel } from './SimuladorCargaPanel';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -28,6 +29,7 @@ import {
   Server,
   Sparkles,
   X,
+  Gauge,
 } from 'lucide-react';
 
 ChartJS.register(
@@ -84,6 +86,7 @@ const TIPO_BADGE: Record<TipoEvento, string> = {
 };
 
 export const MonitoreoView: React.FC = () => {
+  const [subTab, setSubTab] = useState<'telemetria' | 'simulador'>('telemetria');
   const [telemetria, setTelemetria] = useState<Telemetria | null>(null);
   const [conteos, setConteos] = useState<Conteos | null>(null);
   const [eventos, setEventos] = useState<EventoItem[]>([]);
@@ -254,6 +257,32 @@ export const MonitoreoView: React.FC = () => {
         </div>
       </div>
 
+      {/* Sub-navegación */}
+      <div className="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm w-fit">
+        <button
+          onClick={() => setSubTab('telemetria')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
+            subTab === 'telemetria' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Activity className="h-4 w-4" />
+          <span>Telemetría y Eventos</span>
+        </button>
+        <button
+          onClick={() => setSubTab('simulador')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
+            subTab === 'simulador' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Gauge className="h-4 w-4" />
+          <span>Simulador de Carga (Stress Test)</span>
+        </button>
+      </div>
+
+      {subTab === 'simulador' && <SimuladorCargaPanel onEvidenciaGuardada={cargar} />}
+
+      {subTab === 'telemetria' && (
+        <>
       {/* Telemetría en Vivo */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
@@ -425,6 +454,8 @@ export const MonitoreoView: React.FC = () => {
           </table>
         </div>
       </div>
+        </>
+      )}
 
       {/* Modal Evento Manual */}
       {modalEvento && (
