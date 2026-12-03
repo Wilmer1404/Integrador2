@@ -1,0 +1,102 @@
+name: Backup Automático BD Neon
+
+on:
+  schedule:
+    # Cada 12 horas: 00:00 y 12:00 hora Perú (UTC-5)
+    - cron: '0 5,17 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup-neon:
+    name: Backup lógico PostgreSQL (Neon)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validar secret NEON_DIRECT_URL
+        shell: bash
+        env:
+          NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NEON_DIRECT_URL:-}" ]; then
+            echo "::error::El secret NEON_DIRECT_URL no está configurado. Agrégalo en Settings > Secrets and variables > Actions con la URL de conexión directa (non-pooled) de Neon."
+            exit 1
+          fi
+          echo "Secret NEON_DIRECT_URL detectado correctamente."
+
+      - name: Instalar postgresql-client-17 (PGDG)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates curl gnupg lsb-release
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Ejecutar pg_dump y comprimir backup
+        id: backup
+        shell: bash
+        env:
+          NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p backups
+          TIMESTAMP="$(date -u +%Y%m%d-%H%M%S)"
+          BACKUP_FILE="backups/agromonitor-neon-${TIMESTAMP}.sql.gz"
+
+          pg_dump --no-owner --no-acl --clean --if-exists --format=plain "$NEON_DIRECT_URL" | gzip -9 > "$BACKUP_FILE"
+
+          {
+            echo "timestamp=${TIMESTAMP}"
+            echo "backup_file=${BACKUP_FILE}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Verificar integridad y generar resumen
+        shell: bash
+        env:
+          BACKUP_FILE: ${{ steps.backup.outputs.backup_file }}
+        run: |
+          set -euo pipefail
+          if ! test -s "$BACKUP_FILE"; then
+            echo "::error::El archivo de backup no existe o está vacío: $BACKUP_FILE"
+            exit 1
+          fi
+
+          gzip -t "$BACKUP_FILE"
+
+          FILE_NAME="$(basename "$BACKUP_FILE")"
+          FILE_SIZE="$(du -h "$BACKUP_FILE" | cut -f1)"
+          SHA256="$(sha256sum "$BACKUP_FILE" | awk '{print $1}')"
+          UTC_DATE="$(date -u +'%Y-%m-%d %H:%M:%S UTC')"
+
+          {
+            echo "### Resumen de Backup Automático - Neon PostgreSQL"
+            echo ""
+            echo "| Campo | Valor |"
+            echo "| --- | --- |"
+            echo "| **Archivo** | \`${FILE_NAME}\` |"
+            echo "| **Tamaño** | \`${FILE_SIZE}\` |"
+            echo "| **SHA-256** | \`${SHA256}\` |"
+            echo "| **Fecha (UTC)** | \`${UTC_DATE}\` |"
+            echo "| **Restauración** | \`gunzip -c ${FILE_NAME} \| psql \"\$NEON_DIRECT_URL\"\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "Backup verificado correctamente: ${FILE_NAME} (${FILE_SIZE})"
+
+      - name: Subir Artifact de backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: neon-backup-${{ steps.backup.outputs.timestamp }}
+          path: backups/*.sql.gz
+          retention-days: 30
+          if-no-files-found: error

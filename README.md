@@ -61,3 +61,26 @@ Para avanzar eficientemente y en paralelo, el trabajo se ha dividido en 3 grande
 - [ ] Configurar Vercel para subir el Backend y conectarlo a Supabase.
 - [ ] Configurar Vercel para subir el Frontend (apuntando la API de VITE a la URL del backend recién subido).
 - [ ] Simulación final: Leo crea empresa -> Gabriel agrega capataz y jornalero -> Wilmer entra como capataz al móvil, escanea offline y sincroniza -> Gabriel ve la gráfica generada en su panel.
+
+---
+
+## 🗄️ Backup Automático de Base de Datos (Neon PostgreSQL)
+
+El workflow [`.github/workflows/db-backup.yml`](.github/workflows/db-backup.yml) genera automáticamente un respaldo lógico comprimido (`.sql.gz`) de la base de datos Neon cada **12 horas** (`00:00` y `12:00` hora Perú, UTC-5), verifica su integridad con `gzip -t` y lo publica como Artifact descargable con retención de **30 días**. También puede lanzarse manualmente desde la pestaña **Actions** (`workflow_dispatch`).
+
+### 1. Configurar el secret `NEON_DIRECT_URL` en GitHub
+1. En el repositorio de GitHub, ve a **Settings → Secrets and variables → Actions**.
+2. Haz clic en **New repository secret**.
+3. Nombre: `NEON_DIRECT_URL`
+4. Valor: la cadena de conexión **directa** (*Direct connection / non-pooled*, sin `-pooler`) de tu base de datos en Neon (incluyendo `?sslmode=require`).
+
+### 2. Restaurar un backup `.sql.gz`
+Descarga el Artifact desde la ejecución deseada en **Actions → Backup Automático BD Neon**, descomprime el `.zip` para obtener el archivo `.sql.gz` y ejecuta:
+
+```bash
+export NEON_DIRECT_URL="postgresql://usuario:password@host-directo.neon.tech/neondb?sslmode=require"
+gunzip -c agromonitor-neon-YYYYMMDD-HHMMSS.sql.gz | psql "$NEON_DIRECT_URL"
+```
+
+> **Nota:** Antes de restaurar, puedes validar el archivo localmente con `gzip -t archivo.sql.gz` y contrastar su checksum `sha256sum archivo.sql.gz` con el resumen publicado en la ejecución del workflow.
+
