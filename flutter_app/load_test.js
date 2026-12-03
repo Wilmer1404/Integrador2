@@ -10,7 +10,7 @@ export const options = {
   ],
 };
 
-const BASE_URL = 'https://agromonitor-backend-i07f.onrender.com/api';
+const BASE_URL = 'https://backend-nfc-emm7.onrender.com/api';
 
 export default function () {
   // 1. Prueba de carga al endpoint de Login (Público)
