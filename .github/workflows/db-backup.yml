@@ -27,7 +27,7 @@ jobs:
           fi
           echo "Secret NEON_DIRECT_URL detectado correctamente."
 
-      - name: Instalar postgresql-client-17 (PGDG)
+      - name: Instalar postgresql-client-18 (PGDG)
         shell: bash
         run: |
           set -euo pipefail
@@ -39,9 +39,9 @@ jobs:
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
             | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
           sudo apt-get update
-          sudo apt-get install -y postgresql-client-17
-          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
-          /usr/lib/postgresql/17/bin/pg_dump --version
+          sudo apt-get install -y postgresql-client-18
+          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
+          /usr/lib/postgresql/18/bin/pg_dump --version
 
       - name: Ejecutar pg_dump y comprimir backup
         id: backup
